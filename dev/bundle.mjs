@@ -8,7 +8,8 @@ const root = path.resolve(new URL("..", import.meta.url).pathname),
 fs.mkdirSync(out + "/a", { recursive: true });
 for (const f of fs.readdirSync(out + "/a")) fs.rmSync(out + "/a/" + f);
 const r = await build({
-  entryPoints: [root + "/src/main.js", root + "/src/styles.css"],
+  entryPoints: [root + "/src/main.js", root + "/src/styles.css", root + "/src/admin/admin.js", root + "/src/admin/admin.css"],
+  outbase: root + "/src",
   bundle: true,
   splitting: true,
   format: "esm",
@@ -30,16 +31,30 @@ const files = Object.entries(r.metafile.outputs).map(([f, m]) => ({
   e: m.entryPoint,
   b: m.bytes
 }));
-const js = files.find((x) => /main\.js$/.test(x.e || "") && x.f.endsWith(".js")).f,
-  css = files.find((x) => x.f.endsWith(".css")).f,
+const js = files.find((x) => /src\/main\.js$/.test(x.e || "") && x.f.endsWith(".js")).f,
+  css = files.find((x) => /src\/styles\.css$/.test(x.e || "")).f,
   gl = files.find((x) => /stage\.js$/.test(x.e || ""))?.f;
-const chunks = files.filter((x) => x.f.endsWith(".js") && x.f !== js).map((x) => x.f);
+// Only what the site itself needs up front. The dashboard and the picture cards load when asked for.
+const need = new Set(),
+  walk = (f) => {
+    if (need.has(f)) return;
+    need.add(f);
+    for (const i of r.metafile.outputs[f].imports) if (i.path && r.metafile.outputs[i.path] && (i.kind === "import-statement" || /stage/.test(r.metafile.outputs[i.path].entryPoint || ""))) walk(i.path);
+  };
+walk(Object.keys(r.metafile.outputs).find((k) => /src\/main\.js$/.test(r.metafile.outputs[k].entryPoint || "")));
+const lean = [...need].map((f) => path.basename(f)).filter((f) => f.endsWith(".js")),
+  chunks = lean.filter((f) => f !== js);
 let html = fs
   .readFileSync(root + "/src/index.html", "utf8")
   .replace("%CSS%", "/a/" + css)
   .replace("%JS%", "/a/" + js)
   .replace("%PRELOAD%", chunks.map((c) => `<link rel="modulepreload" href="/a/${c}">`).join("\n"));
 fs.writeFileSync(out + "/index.html", html);
+const of = (e) => "/a/" + files.find((x) => (x.e || "").endsWith(e)).f;
+fs.writeFileSync(
+  out + "/admin.html",
+  fs.readFileSync(root + "/src/admin/admin.html", "utf8").replace("%CSS%", of("admin/admin.css")).replace("%JS%", of("admin/admin.js"))
+);
 const ver = crypto
   .createHash("sha1")
   .update(files.map((x) => x.f).join())
@@ -54,7 +69,8 @@ fs.writeFileSync(
       "%SHELL%",
       JSON.stringify([
         "/",
-        ...files.filter((x) => /\.(js|css)$/.test(x.f)).map((x) => "/a/" + x.f),
+        ...lean.map((f) => "/a/" + f),
+        "/a/" + css,
         "/icon.png",
         "/f/anek.woff2",
         "/f/rozha.woff2",

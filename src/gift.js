@@ -16,7 +16,8 @@ import {
   left,
   revealOf
 } from "./app.js";
-import { BOXES, RIBBONS, BURSTS, PAPERS, words, MAX_WORDS, MAX_CHARS } from "./data.js";
+import { BOXES, RIBBONS, BURSTS, PAPERS, words, MAX_CHARS } from "./data.js";
+import { maxWords, perPhone, paused, ready } from "./site.js";
 import {
   $,
   h,
@@ -59,8 +60,9 @@ export const boxImg = (id) => `/p/box-${id}.webp`;
 
 export function giftFlow() {
   if (A.tree.slug === "") return;
-  if (!isSample() && !store.left(A.tree.slug, A.tree.current_season))
-    return toast(`You’ve left 3 gifts under ${possessive(A.tree.display_name)} tree. That’s the most one phone can leave each Christmas.`, {
+  if (!isSample() && paused("gifts")) return toast(paused("gifts"), { bad: true, ms: 5200 });
+  if (!isSample() && !store.left(A.tree.slug, A.tree.current_season, perPhone()))
+    return toast(`You’ve left ${plural(perPhone(), "gift")} under ${possessive(A.tree.display_name)} tree. That’s the most one phone can leave each Christmas.`, {
       bad: true,
       ms: 5200
     });
@@ -289,9 +291,10 @@ function letterStep() {
     spellcheck: "true"
   });
   ta.value = D.msg;
+  const MAX_WORDS = maxWords();
   const count = () => {
     const n = words(ta.value);
-    line.children[0].textContent = `${n.toLocaleString("en-IN")} of 1,000 words`;
+    line.children[0].textContent = `${n.toLocaleString("en-IN")} of ${MAX_WORDS.toLocaleString("en-IN")} words`;
     line.querySelector("i").style.width = Math.min(100, (n / MAX_WORDS) * 100) + "%";
     line.classList.toggle("over", n > MAX_WORDS);
     // Let the paper grow, without the page jumping back to the top on the way.
@@ -378,7 +381,7 @@ function letterStep() {
       ta.focus();
       return toast("Write something in the letter first.", { bad: true });
     }
-    if (n > MAX_WORDS) return toast(`That's ${n - MAX_WORDS} words over. Trim it to 1,000.`, { bad: true });
+    if (n > MAX_WORDS) return toast(`That's ${n - MAX_WORDS} words over. Trim it to ${MAX_WORDS.toLocaleString("en-IN")}.`, { bad: true });
     D.trap = trap.value;
     if (D.name) store.set("bhai_name", D.name.trim());
     keep();
@@ -788,8 +791,18 @@ export async function readLetter(g, fresh) {
           btn("cta", "Open the next one", async () => {
             await dismiss();
             holdToOpen(nxt);
+          }),
+        !nxt &&
+          rest.length > 1 &&
+          btn("cta", "The year, counted", async () => {
+            await dismiss();
+            import("./cards.js").then((m) => m.recap(g.season || A.season));
           })
-      )
+      ),
+      A.owner && !isSample() && ready && btn("link", "Report this letter", async () => {
+          await dismiss();
+          report(g);
+        })
     )
   );
   const shut = () => {
@@ -804,6 +817,28 @@ export async function readLetter(g, fresh) {
   requestAnimationFrame(() => L.classList.add("on"));
   L.focus({ preventScroll: true });
   setTimeout(() => L.isConnected && S?.stop(), A.calm ? 100 : 1700);
+}
+function report(g) {
+  const t = h("textarea", { cls: "in", maxlength: "300", placeholder: "What’s wrong with it?", "aria-label": "What’s wrong" }),
+    go = btn("cta wide", "Report it", () =>
+      busy(go, async () => {
+        try {
+          await api.report(A.tree.slug, A.key, g.id, t.value);
+          await dismiss();
+          toast("Reported. Someone will look at it.");
+        } catch (e) {
+          fail(e);
+        }
+      })
+    );
+  sheet({
+    title: "Report this letter",
+    body: [
+      h("p", {}, "The people who run BHAI will be able to read this one letter, and can block the phone it came from. They still can’t read any of your others."),
+      t,
+      go
+    ]
+  });
 }
 const TONE = {
   inland: ["#cfe2f0", "#1a2a6b", "#a7c3dc"],
@@ -912,7 +947,14 @@ export async function giftList() {
               : `They open together at midnight, 25 December ${s}.`
             : `Only ${A.tree.display_name} can open these.`
       ),
-      A.owner && seen && L.length > 1 ? btn("alt wide", "Read them all in one go", () => readAll()) : "",
+      A.owner && seen && L.length > 1
+        ? h(
+            "div",
+            { cls: "row", style: "margin-top:14px" },
+            btn("alt", "Read them all", () => readAll()),
+            btn("alt", "The year, counted", () => import("./cards.js").then((m) => m.recap(s)), "star")
+          )
+        : "",
       h(
         "div",
         { cls: "list" },

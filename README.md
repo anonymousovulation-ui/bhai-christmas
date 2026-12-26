@@ -66,3 +66,19 @@ npm run bundle    # rebuild public/ after changing src/
 - Meme stamps are the pictures in `public/s/`, and their names are in `src/memes.json`. To add one, save a `.webp` there (about 300 pixels on its longest side), add a line to `memes.json` with its `w` and `h`, and run `npm run bundle`.
 - A stamp marked `"adult": true` stays covered everywhere until the person says they are 18.
 - `public/m/` holds the sound files: `balle-balle.m4a` (the song), `santa-reindeer.m4a` (Santa's story), and the site's own tunes. The tunes are written in `src/audio.js`. After changing one, run `node dev/tunes.mjs`.
+
+## The sorting room (dashboard)
+
+`/admin` is the private dashboard: visits, trees, letters, stamps, songs, sounds, words, rules, people and backups.
+It is built from `src/admin/` and needs `supabase/dashboard.sql`, which only adds things and can be run again safely.
+Until that file has been run, the site works as normal and `/admin` says it isn't switched on.
+
+- The first person gets in with a one-time code: `select private.invite('Your name', 'owner');` in Supabase's SQL editor.
+- Roles: **viewer** looks, **editor** also changes the site, **owner** also handles people, backups and new tree keys.
+- The dashboard never shows what a letter says. The one exception is a letter its owner has opened and reported.
+- Visits are counted with a fingerprint that changes every day. No names or addresses are stored.
+- The settings reach visitors through `/api/site`. Added stamps and songs are kept in Supabase storage and served from `/u/`.
+- If you re-run `upgrade_2027.sql`, run `dashboard.sql` again after it.
+
+Tests: `npm test` checks the database rules. `node dev/room.mjs` walks through the dashboard, `node dev/extras.mjs` the newer
+features, and `NO_DASH=1 node dev/before.mjs` the site on a database without the dashboard.

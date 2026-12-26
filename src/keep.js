@@ -49,6 +49,7 @@ import { drawSlice } from "./rings.js";
 import { readAll, stampGrid } from "./gift.js";
 import { STAMPS, available, total, perf, grown, setGrown, askAge } from "./stamps.js";
 import { flush } from "./studio.js";
+import { say, paused } from "./site.js";
 const slugify = (s) =>
     s
       .toLowerCase()
@@ -118,6 +119,7 @@ function linkField(label, value) {
   return F;
 }
 export function plant() {
+  if (paused("plant")) return toast(paused("plant"), { bad: true, ms: 5200 });
   const mine = store.myTree();
   if (mine && !plant.sure)
     return sheet({
@@ -421,7 +423,9 @@ async function keyCard(t, code) {
 const pitch = () =>
   isSample()
     ? "Have a look at this Christmas tree that keeps your friends’ letters"
-    : `Leave a letter under ${A.owner ? "my" : possessive(A.tree.display_name)} Christmas tree. Nobody can open it before midnight on 25 December.`;
+    : say("pitch", "") && A.owner
+      ? say("pitch")
+      : `Leave a letter under ${A.owner ? "my" : possessive(A.tree.display_name)} Christmas tree. Nobody can open it before midnight on 25 December.`;
 export function share() {
   const u = isSample() ? location.origin : linkOf(A.tree.slug);
   sheet({
@@ -434,18 +438,27 @@ export function share() {
         btn(
           "cta",
           "WhatsApp",
-          () => window.open("https://wa.me/?text=" + encodeURIComponent(pitch() + "\n" + u), "_blank", "noopener"),
+          () => {
+            api.track("share", A.tree.slug);
+            window.open("https://wa.me/?text=" + encodeURIComponent(pitch() + "\n" + u), "_blank", "noopener");
+          },
           "wa"
         ),
-        btn("alt", "Copy link", () => copy(u, "Link copied"))
+        btn("alt", "Copy link", () => (api.track("share", A.tree.slug), copy(u, "Link copied")))
       ),
       navigator.share &&
         btn(
           "alt wide",
           "More ways to share",
-          () => navigator.share({ text: pitch(), url: u }).catch(() => {}),
+          () => (api.track("share", A.tree.slug), navigator.share({ text: pitch(), url: u }).catch(() => {})),
           "share"
         ),
+      btn(
+        "alt wide",
+        "Make a story card",
+        (e) => busy(e.currentTarget, () => import("./cards.js").then((m) => m.storyCard()).catch(fail)),
+        "stamp"
+      ),
       btn(
         "alt wide",
         "Take a photo of the tree",
@@ -481,6 +494,7 @@ export async function photo() {
   x.globalAlpha = 0.85;
   x.fillText(A.view === "tree" ? `Christmas ${A.season}` : "from BHAI", 540, 1388);
   $("#shade").style.opacity = "";
+  api.track("photo", A.tree?.slug);
   shareFile(c, `bhai-tree-${A.tree?.slug || "home"}.jpg`);
 }
 export async function sent() {
@@ -724,6 +738,7 @@ export function clock() {
           ? `Christmas ${y} is open until 6 January, so late letters can still be read right away. From 7 January, new ones stay sealed until ${y + 1}, and this year’s move into the rings.`
           : "Letters open at midnight in India, when 25 December begins. The lock is on the server, so changing the time on your phone won’t help."
       ),
+      btn("alt wide", "Remind me", () => remind(done ? y + 1 : y), "moon"),
       btn(
         "alt wide",
         "Show me what midnight looks like",
@@ -735,6 +750,51 @@ export function clock() {
       )
     ]
   });
+}
+// Puts midnight on 25 December in the phone's calendar, with the tree's link in it.
+function remind(y) {
+  const at = new Date(revealOf(y)),
+    z = (d) => d.toISOString().replace(/[-:]|\.\d+/g, ""),
+    end = new Date(+at + 36e5),
+    mine = store.myTree(),
+    u = mine ? linkOf(mine) : location.origin,
+    title = "The letters open",
+    about = `Midnight in India. Your letters are waiting: ${u}`;
+  api.track("reminder", mine);
+  if (/android/i.test(navigator.userAgent))
+    return window.open(
+      `https://calendar.google.com/calendar/render?action=TEMPLATE&text=${encodeURIComponent(title)}&dates=${z(at)}/${z(end)}&details=${encodeURIComponent(about)}`,
+      "_blank",
+      "noopener"
+    );
+  download(
+    new Blob(
+      [
+        [
+          "BEGIN:VCALENDAR",
+          "VERSION:2.0",
+          "PRODID:-//BHAI//Christmas//EN",
+          "BEGIN:VEVENT",
+          `UID:bhai-${y}@bhai-christmas`,
+          `DTSTAMP:${z(new Date())}`,
+          `DTSTART:${z(at)}`,
+          `DTEND:${z(end)}`,
+          `SUMMARY:${title}`,
+          `DESCRIPTION:${about}`,
+          `URL:${u}`,
+          "BEGIN:VALARM",
+          "ACTION:DISPLAY",
+          "DESCRIPTION:The letters open in an hour",
+          "TRIGGER:-PT1H",
+          "END:VALARM",
+          "END:VEVENT",
+          "END:VCALENDAR"
+        ].join("\r\n")
+      ],
+      { type: "text/calendar" }
+    ),
+    "christmas-letters.ics"
+  );
 }
 export function menu() {
   const [n, N] = eggCount(),
@@ -755,6 +815,13 @@ export function menu() {
         { cls: "list" },
         A.owner && !isSample() && item("My key", "The one thing to save before next year", "key", () => keySheet()),
         !A.owner && item("Open my tree", null, "key", () => login()),
+        A.owner &&
+          !isSample() &&
+          open(A.season) &&
+          A.tree.gifts.length > 1 &&
+          item(`Christmas ${A.season}, counted`, "Your year in letters, with a picture to share", "star", () =>
+            import("./cards.js").then((m) => m.recap(A.season))
+          ),
         item("Letters I’ve sent", "See what’s been opened, and who wrote back", "pen", sent),
         item("Stamp book", `${available().length} of ${total()} stamps`, "stamp", book),
         item("Sample tree", "Try everything, nothing is saved", "eye", async () => {
@@ -777,7 +844,7 @@ export function menu() {
           }
         }),
         h("label", { cls: "vol" }, "Volume", vol),
-        item("Santa and the reindeer", "A 28 second story in Punjabi", "sound", async () => {
+        audio.story && item("Santa and the reindeer", "A 28 second story in Punjabi", "sound", async () => {
           await dismiss();
           A.stage?.flyAuto();
           santaSays();
@@ -827,8 +894,9 @@ export function menu() {
       h(
         "p",
         { cls: "soft" },
-        "Made with love by Vineet Suthar, for friends who say it once a year and mean it all year."
-      )
+        say("credit", "Made with love by Vineet Suthar") + ", for friends who say it once a year and mean it all year."
+      ),
+      h("p", { cls: "soft" }, "Visits are counted so we know the site is healthy, without names or addresses.")
     ]
   });
 }

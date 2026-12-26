@@ -133,6 +133,26 @@ export const api = {
     call(p_slug, "owner_rename_link", { p_slug, p_owner_code, p_new_slug }),
   password: (p_slug, p_owner_code, p_pass) => call(p_slug, "owner_set_passphrase", { p_slug, p_owner_code, p_pass }),
   receipts: (p_receipts) => call("", "get_gift_receipts", { p_receipts }, { retry: 1 }),
+  // One letter, shown to the site's team because its owner asked. Nothing else is shown.
+  report: (p_slug, p_owner_code, p_gift_id, p_reason) =>
+    call(p_slug, "report_gift", { p_slug, p_owner_code, p_gift_id, p_reason }),
+  // Counts a visit. No name, no address, and never in anyone's way.
+  track(p_kind, p_slug = "") {
+    if (!online || meta === "off" || !store.get("bhai_site", "") || p_slug === "sample" || navigator.webdriver || store.get("bhai_admin", "")) return;
+    const w = Math.min(screen.width, screen.height),
+      coarse = matchMedia("(pointer: coarse)").matches;
+    let from = "";
+    try {
+      from = new URLSearchParams(location.search).get("from") || (document.referrer && new URL(document.referrer).host) || "";
+      if (from === location.host) from = "";
+    } catch {}
+    fetch(`${url}/rest/v1/rpc/track`, {
+      method: "POST",
+      keepalive: true,
+      headers: { "Content-Type": "application/json", apikey: key },
+      body: JSON.stringify({ p_kind, p_slug, p_device: coarse ? (w < 600 ? "phone" : "tablet") : "computer", p_from: from.replace(/^www\./, "") })
+    }).catch(() => {});
+  },
   takeBack: (p_receipt) => call("", "sender_withdraw_gift", { p_receipt })
 };
 export { MAX_WORDS };

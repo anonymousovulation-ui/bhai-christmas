@@ -30,6 +30,7 @@ import { online } from "./api.js";
 import { giftFlow, tapGift, giftList, readAll } from "./gift.js";
 import * as studio from "./studio.js";
 import * as keep from "./keep.js";
+import { SITE, say, notice, freshen } from "./site.js";
 import "./typing.js";
 
 if (!AbortSignal.timeout)
@@ -40,12 +41,21 @@ if (!AbortSignal.timeout)
   };
 const ui = $("#ui"),
   body = document.body;
-let homeTheme = store.get("bhai_mood", "classic");
+const moodNow = () => {
+  const m = store.get("bhai_mood", "") || SITE.look.theme;
+  return THEMES.some((t) => t.id === m) ? m : "classic";
+};
+let homeTheme = moodNow();
+const homeLook = () => {
+  // The dashboard can dress the home tree, but only while it wears the mood it was dressed for.
+  const { theme, ...o } = SITE.look;
+  return theme === homeTheme || (!theme && homeTheme === "classic") ? o : {};
+};
 const homeTree = () => ({
   slug: "",
   display_name: "",
   theme: homeTheme,
-  config: { ...defaultConfig(homeTheme), decor: trim(homeTheme, 30) },
+  config: { ...defaultConfig(homeTheme), ...homeLook(), decor: trim(homeTheme, 30) },
   gifts: [
     ["velvet", "gold", 42, 86],
     ["marigold", "ruby", 58, 80],
@@ -179,8 +189,22 @@ function fit() {
 A.dock = () => {
   drawClock();
   $(".banner")?.remove();
+  $(".notice")?.remove();
   const t = A.tree;
   mk.moods.hidden = !(A.view === "home" || isSample()) || past();
+  const note = !past() && notice(now());
+  if (note) {
+    const el = h(
+      "div",
+      { cls: "notice " + note.tone, role: "note" },
+      h("span", {}, note.text, note.link && h("a", { href: note.link, target: /^https/.test(note.link) ? "_blank" : null, rel: "noopener" }, note.label)),
+      icoBtn("Hide this", "close", () => {
+        note.close();
+        el.remove();
+      })
+    );
+    ui.append(el);
+  }
   if (!mk.moods.hidden) {
     const cur = A.view === "home" ? homeTheme : t.theme;
     mk.moods.replaceChildren(
@@ -209,11 +233,14 @@ A.dock = () => {
   if (A.view === "home") {
     const mine = store.myTree();
     mk.dock.replaceChildren(
-      h("h1", {}, "A tree that remembers"),
+      h("h1", {}, say("title", "A tree that remembers")),
       h(
         "p",
         { cls: "say" },
-        "Friends leave sealed letters under it. Nobody can open one before midnight on Christmas, and every year’s letters are kept."
+        say(
+          "say",
+          "Friends leave sealed letters under it. Nobody can open one before midnight on Christmas, and every year’s letters are kept."
+        )
       ),
       h(
         "div",
@@ -225,7 +252,7 @@ A.dock = () => {
         "div",
         { cls: "links" },
         btn("link", mine ? "Letters I’ve sent" : "I already have a tree", mine ? keep.sent : () => keep.login()),
-        h("span", { cls: "by", style: "align-self:center" }, "Made with love by Vineet Suthar")
+        h("span", { cls: "by", style: "align-self:center" }, say("credit", "Made with love by Vineet Suthar"))
       )
     );
     return fit();
@@ -319,6 +346,7 @@ const url = (p) => {
   } catch {}
 };
 async function home(noUrl) {
+  seen("home");
   studio.flush();
   studio.resetStudio();
   if (!noUrl) url("/");
@@ -347,7 +375,35 @@ async function show(t, owner) {
     paint();
     A.dock();
   }, !A.booted);
+  if (!owner) seen("tree", t.slug);
+  if (owner) word(t);
   newYear();
+}
+// Count a visit once per opening of the site, not on every tap around it.
+const counted = new Set();
+function seen(kind, slug = "") {
+  if (counted.has(kind + slug)) return;
+  counted.add(kind + slug);
+  fresh.then(() => setTimeout(() => api.track(kind, slug), 1200));
+}
+// Tell an owner about anything the site's team did to their tree.
+function word(t) {
+  if (t.hidden) toast("This tree has been taken off the site. You can still read your letters.", { bad: true, ms: 9000 });
+  const n = t.notice;
+  if (n?.kind !== "new_key" || store.get("bhai_told_" + t.slug) === n.at) return;
+  store.set("bhai_told_" + t.slug, n.at);
+  setTimeout(
+    () =>
+      sheet({
+        title: "This tree has a new key",
+        body: [
+          h("p", {}, `The people who run BHAI made a new key for this tree on ${fmt(n.at)}. The old one stopped working.`),
+          h("p", { cls: "soft" }, "If you didn’t ask for that, set a password of your own from “My key”, and tell them."),
+          btn("cta wide", "Open My key", () => keep.keySheet())
+        ]
+      }),
+    1500
+  );
 }
 async function go(slug, noUrl) {
   if (slug === "sample") {
@@ -801,7 +857,16 @@ setInterval(() => {
     ui.append(h("div", { cls: "final", "aria-hidden": "true" }, L.s));
     play("tick");
   }
+  // 1 January, 00:00 in India: the sky goes off, once for each visit that day.
+  const ist = new Date(now() + 5.5 * 3600e3),
+    ny = ist.getUTCMonth() === 0 && ist.getUTCDate() === 1;
+  if (!ny || document.hidden || !A.stage?.running || sheetOpen() || body.classList.contains("placing")) return;
+  if (now() < nextSky) return;
+  nextSky = Infinity;
+  toast(`Happy New Year ${ist.getUTCFullYear()}`, { ms: 7000 });
+  if (!A.calm) A.stage.midnight();
 }, 1000);
+let nextSky = 0;
 async function midnight() {
   const S = A.stage;
   if (S?.running) S.midnight();
@@ -838,6 +903,16 @@ addEventListener("resize", () => {
 });
 
 onGrown(() => A.stage?.sheet.refresh());
+const fresh = freshen(() => {
+  const m = moodNow();
+  A.stage?.sheet.refresh();
+  if (A.view === "home" && !hasLayer()) {
+    if (m !== homeTheme) homeTheme = m;
+    A.tree = homeTree();
+    if (A.booted) paint();
+  }
+  if (A.tree && !past()) A.dock();
+});
 
 /* ---------- Begin ---------- */
 (async () => {

@@ -9,7 +9,7 @@ let live, master, tune, duck; // what you actually hear
 const S = {
   on: store.get("bhai_sound", "1") === "1",
   vol: +store.get("bhai_vol", "0.7"),
-  track: store.get("bhai_track", "silent"),
+  track: store.get("bhai_track", ""),
   playing: false,
   timer: 0,
   run: 0
@@ -341,6 +341,12 @@ function sound(k, a = []) {
   const key = k + a.join();
   let b = shelf.get(key);
   if (!b) {
+    if (FX[k]?.src) {
+      // This one was swapped for a recording in the dashboard. If it won't load, the built-in one plays.
+      shelf.set(key, (b = fetchBuf(FX[k].src).catch(() => render(...(LONG[k] || [1.1, 1.7]), () => sfx[k](...a)))));
+      b.catch(() => shelf.delete(key));
+      return b;
+    }
     const [sec, tail] = LONG[k] || [1.1, 1.7],
       fresh = () => render(sec, tail, () => sfx[k](...a));
     shelf.set(key, (b = k === "midnight" ? reel("x-midnight").catch(fresh) : fresh()));
@@ -351,7 +357,7 @@ function sound(k, a = []) {
 }
 let busy = 0;
 export const play = (k, ...a) => {
-  if (!S.on || !sfx[k] || !start()) return;
+  if (!S.on || !sfx[k] || FX[k]?.off || !start()) return;
   const asked = performance.now();
   sound(k, a)
     .then((buf) => {
@@ -359,7 +365,7 @@ export const play = (k, ...a) => {
       if (performance.now() - asked > (LONG[k] ? 1500 : 420) || busy > 14 || !S.on) return;
       busy++;
       const j = LIVELY[k] || 0,
-        { s } = emit(buf, master, { rate: 1 + (Math.random() - 0.5) * 2 * j, gain: 1.7 });
+        { s } = emit(buf, master, { rate: 1 + (Math.random() - 0.5) * 2 * j, gain: 1.7 * (FX[k]?.gain ?? 1) });
       s.onended = () => busy--;
     })
     .catch(() => {});
@@ -453,14 +459,51 @@ const TRACKS = {
   }
 };
 /* Songs that come as a recording. They stream, and nothing is fetched until picked. */
+const FX = {}; // sounds changed in the dashboard
+const LEVEL = {}; // loudness of the built-in tunes
 const FILES = {
   balle: { name: "Balle Balle Yeshu, Deepak Johnson", src: "/m/balle-balle.m4a", gain: 0.66 }
 };
 const CLIPS = { santa: { src: "/m/santa-reindeer.m4a", gain: 0.95 } };
-export const tracks = [
-  ...Object.entries(TRACKS).map(([id, t]) => ({ id, name: t.name })),
-  ...Object.entries(FILES).map(([id, t]) => ({ id, name: t.name }))
-];
+const SONGS = { ...FILES },
+  SANTA = CLIPS.santa;
+export const tracks = [];
+export const builtTracks = [...Object.entries(TRACKS), ...Object.entries(FILES)].map(([id, t]) => ({ id, name: t.name, src: t.src || `/m/t-${id}.m4a`, gain: t.gain || 1 }));
+export const UPLOAD = /^a-[0-9a-f]{18}\.(mp3|m4a|ogg|wav)$/;
+const between = (v, lo, hi, d) => (typeof v === "number" && isFinite(v) ? Math.max(lo, Math.min(hi, v)) : d);
+const own = (f) => (UPLOAD.test(f || "") ? "/u/" + f : "");
+export function applySounds({ songs = {}, added = [], santa = {}, fx = {}, first = "" } = {}) {
+  const list = [],
+    shape = (o, t) => ({
+      gain: (t.gain || 1) * between(o.level, 0, 2.5, 1),
+      from: between(o.from, 0, 3600, 0),
+      to: between(o.to, 0, 3600, 0),
+      rate: between(o.rate, 0.5, 1.5, 1)
+    });
+  for (const k of Object.keys(FILES)) delete FILES[k];
+  const put = (id, name, o, file) => {
+    if (o.off) return;
+    list.push({ id, name: String(o.name || name).slice(0, 60) });
+    if (file) FILES[id] = { name, src: file.src, ...shape(o, file) };
+    else LEVEL[id] = between(o.level, 0, 2.5, 1);
+  };
+  for (const [id, t] of Object.entries(TRACKS)) put(id, t.name, songs?.[id] || {});
+  for (const [id, t] of Object.entries(SONGS)) put(id, t.name, songs?.[id] || {}, t);
+  for (const a of Array.isArray(added) ? added : []) {
+    const src = own(a?.file);
+    if (src) put(a.file.split(".")[0], "Song", a, { src });
+  }
+  if (!list.length) list.push({ id: "silent", name: TRACKS.silent.name });
+  tracks.splice(0, tracks.length, ...list);
+  const has = (id) => list.some((t) => t.id === id);
+  if (!has(S.track)) S.track = has(first) ? first : list[0].id;
+  if (santa?.off) delete CLIPS.santa;
+  else CLIPS.santa = { src: own(santa?.file) || SANTA.src, gain: SANTA.gain * between(santa?.level, 0, 2.5, 1) };
+  for (const k of Object.keys(FX)) delete FX[k];
+  for (const [k, o] of Object.entries(fx || {}))
+    if (sfx[k] && o) FX[k] = { off: !!o.off, gain: between(o.level, 0, 3, 1), src: own(o.file) };
+  shelf.clear();
+}
 const tapes = {};
 function tape(id, f, to) {
   // One reusable player per recording. It decodes on its own, away from the 3D scene.
@@ -468,6 +511,13 @@ function tape(id, f, to) {
   const el = new Audio();
   el.preload = "none";
   el.src = f.src;
+  el.playbackRate = f.rate || 1;
+  if (f.from || f.to)
+    // Only the chosen part plays, round and round.
+    el.addEventListener("timeupdate", () => {
+      if (f.to > f.from + 1 && el.currentTime >= f.to) el.currentTime = f.from;
+      else if (el.currentTime < f.from - 0.5) el.currentTime = f.from;
+    });
   el.setAttribute("playsinline", "");
   const g = live.createGain();
   g.gain.value = f.gain;
@@ -496,11 +546,13 @@ const perform = (id) => {
    one can't be fetched, the phone plays it from the score itself, which only takes longer. */
 const PAD = 0.25;
 const reels = new Map();
+const fetchBuf = (u) =>
+  fetch(u)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
+    .then((b) => new Promise((ok, no) => live.decodeAudioData(b, ok, no)));
 function reel(name) {
   if (!reels.has(name)) {
-    const p = fetch(`/m/${name}.m4a`)
-      .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(r.status)))
-      .then((b) => new Promise((ok, no) => live.decodeAudioData(b, ok, no)));
+    const p = fetchBuf(`/m/${name}.m4a`);
     reels.set(name, p);
     p.catch(() => reels.delete(name));
   }
@@ -611,7 +663,7 @@ async function begin() {
   const at = live.currentTime + 0.08;
   tune = emit(R.buf, duck, { loop: true, gain: 0, at, from: R.from, to: R.from + R.sec });
   tune.g.gain.setValueAtTime(0, at);
-  tune.g.gain.linearRampToValueAtTime(1, at + 0.4);
+  tune.g.gain.linearRampToValueAtTime(LEVEL[S.track] ?? 1, at + 0.4);
   beats(R, at);
 }
 export const audio = {
@@ -626,6 +678,9 @@ export const audio = {
   },
   get vol() {
     return S.vol;
+  },
+  get story() {
+    return !!CLIPS.santa;
   },
   get talking() {
     return !!this.clipOn;
@@ -661,7 +716,7 @@ export const audio = {
   },
   // A spoken clip: the music steps back while it talks.
   async clip(id, done) {
-    if (!start()) return false;
+    if (!CLIPS[id] || !start()) return false;
     const { el } = tape(id, CLIPS[id], master);
     if (this.clipOn) this.hush();
     el.currentTime = 0;

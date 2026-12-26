@@ -7,7 +7,7 @@
   "scripts": {
     "bundle": "node dev/bundle.mjs",
     "dev": "node dev/bundle.mjs && node dev/server.mjs",
-    "test": "node dev/test-sql.mjs"
+    "test": "node dev/test-sql.mjs && node dev/test-admin.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",
@@ -15,6 +15,7 @@
     "@fontsource/kalam": "^6.0.0",
     "@fontsource/rozha-one": "^6.0.0",
     "esbuild": "^0.28.2",
+    "qrcode-generator": "^2.0.4",
     "three": "^0.188.0"
   }
 }

@@ -5,32 +5,127 @@
   "outputDirectory": "public",
   "cleanUrls": true,
   "functions": {
-    "api/share.js": { "includeFiles": "{public/index.html,src/config.json}" },
-    "api/keepalive.js": { "includeFiles": "src/config.json" }
+    "api/share.js": {
+      "includeFiles": "{public/index.html,src/config.json}"
+    },
+    "api/keepalive.js": {
+      "includeFiles": "src/config.json"
+    },
+    "api/site.js": {
+      "includeFiles": "src/config.json"
+    }
   },
   "crons": [
-    { "path": "/api/keepalive", "schedule": "10 1 * * *" },
-    { "path": "/api/keepalive?b", "schedule": "10 7 * * *" },
-    { "path": "/api/keepalive?c", "schedule": "10 13 * * *" },
-    { "path": "/api/keepalive?d", "schedule": "10 19 * * *" }
+    {
+      "path": "/api/keepalive",
+      "schedule": "10 1 * * *"
+    },
+    {
+      "path": "/api/keepalive?b",
+      "schedule": "10 7 * * *"
+    },
+    {
+      "path": "/api/keepalive?c",
+      "schedule": "10 13 * * *"
+    },
+    {
+      "path": "/api/keepalive?d",
+      "schedule": "10 19 * * *"
+    }
   ],
   "redirects": [
-    { "source": "/", "has": [{ "type": "query", "key": "tree", "value": "(?<slug>[A-Za-z0-9-]+)" }], "destination": "/t/:slug", "permanent": false }
+    {
+      "source": "/",
+      "has": [
+        {
+          "type": "query",
+          "key": "tree",
+          "value": "(?<slug>[A-Za-z0-9-]+)"
+        }
+      ],
+      "destination": "/t/:slug",
+      "permanent": false
+    }
   ],
   "rewrites": [
-    { "source": "/t/:slug", "destination": "/api/share?slug=:slug" },
-    { "source": "/((?!api/|a/|f/|s/|p/|m/).*)", "destination": "/" }
+    {
+      "source": "/t/:slug",
+      "destination": "/api/share?slug=:slug"
+    },
+    {
+      "source": "/u/:file([as]-[0-9a-f]{18}\\.(?:webp|png|jpg|mp3|m4a|ogg|wav))",
+      "destination": "https://gozvazdovzwupryexlqo.supabase.co/storage/v1/object/public/media/:file"
+    },
+    {
+      "source": "/((?!api/|a/|f/|s/|p/|m/|u/|admin).*)",
+      "destination": "/"
+    }
   ],
   "headers": [
-    { "source": "/(a|f)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=31536000, immutable" }] },
-    { "source": "/(s|p|m)/(.*)", "headers": [{ "key": "Cache-Control", "value": "public, max-age=2592000" }] },
-    { "source": "/sw.js", "headers": [{ "key": "Cache-Control", "value": "no-cache" }] },
-    { "source": "/(.*)", "headers": [
-      { "key": "X-Content-Type-Options", "value": "nosniff" },
-      { "key": "Referrer-Policy", "value": "strict-origin-when-cross-origin" },
-      { "key": "X-Frame-Options", "value": "SAMEORIGIN" },
-      { "key": "Permissions-Policy", "value": "camera=(), microphone=(), geolocation=()" },
-      { "key": "Content-Security-Policy", "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'" }
-    ] }
+    {
+      "source": "/(a|f)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=31536000, immutable"
+        }
+      ]
+    },
+    {
+      "source": "/(s|p|m)/(.*)",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "public, max-age=2592000"
+        }
+      ]
+    },
+    {
+      "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex, nofollow"
+        },
+        {
+          "key": "Cache-Control",
+          "value": "no-store"
+        }
+      ]
+    },
+    {
+      "source": "/sw.js",
+      "headers": [
+        {
+          "key": "Cache-Control",
+          "value": "no-cache"
+        }
+      ]
+    },
+    {
+      "source": "/(.*)",
+      "headers": [
+        {
+          "key": "X-Content-Type-Options",
+          "value": "nosniff"
+        },
+        {
+          "key": "Referrer-Policy",
+          "value": "strict-origin-when-cross-origin"
+        },
+        {
+          "key": "X-Frame-Options",
+          "value": "SAMEORIGIN"
+        },
+        {
+          "key": "Permissions-Policy",
+          "value": "camera=(), microphone=(), geolocation=()"
+        },
+        {
+          "key": "Content-Security-Policy",
+          "value": "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; media-src 'self'; connect-src 'self' https://*.supabase.co; worker-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'"
+        }
+      ]
+    }
   ]
 }

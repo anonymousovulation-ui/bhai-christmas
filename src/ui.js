@@ -46,6 +46,7 @@ const P = {
   star: '<path d="M12 4l2.3 5 5.4.600-4 3.7 1.1 5.400L12 16l-4.8 2.7 1.1-5.4-4-3.7 5.4-.6z"/>',
   eye: '<path d="M3 12s3.5-6 9-6 9 6 9 6-3.5 6-9 6-9-6-9-6z"/><circle cx="12" cy="12" r="2.5"/>'
 };
+export const addIcons = (o) => Object.assign(P, o);
 export const icon = (n) =>
   h("span", {
     html: `<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${P[n] || ""}</svg>`,

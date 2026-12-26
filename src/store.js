@@ -56,11 +56,11 @@ export const store = {
     if (!v) set("bhai_client_fp_v1", (v = "fp_" + Math.random().toString(36).slice(2, 12) + Date.now().toString(36)));
     return v;
   },
-  // One phone can leave three gifts under a tree each Christmas. The first year's count is kept.
-  left(slug, season) {
+  // One phone can leave a few gifts under a tree each Christmas. The first year's count is kept.
+  left(slug, season, most = 3) {
     const was = season === 2026 ? json("bhai_device_gifts_v1", {})[slug] : 0,
       old = typeof was === "number" ? was : Math.max(Number(was?.count) || 0, was?.ids?.length || 0);
-    return Math.max(0, 3 - old - (json("bhai_gifts_on_v2", {})[slug + ":" + season] || 0));
+    return Math.max(0, most - old - (json("bhai_gifts_on_v2", {})[slug + ":" + season] || 0));
   },
   countGift(slug, season, by = 1) {
     const m = json("bhai_gifts_on_v2", {}),

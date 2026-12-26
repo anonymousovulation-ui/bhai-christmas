@@ -2,17 +2,49 @@ import memes from "./memes.json";
 import badges from "./badges.json";
 import { store } from "./store.js";
 import { h, sheet, dismiss, btn } from "./ui.js";
-export const STAMPS = [
-  ...badges.map((b) => ({ ...b, meme: false })),
-  ...memes.map((m) => ({ ...m, meme: true }))
-];
-export const byId = new Map(STAMPS.map((s) => [s.id, s]));
-// Two stamps from the first year were retired. Letters that wear one show its replacement.
-for (const [was, now] of [
-  ["meme-ek-baar-dikha", "meme-drool-cat"],
-  ["meme-nobita-kaafi", "meme-padhne-wale"]
-])
-  if (byId.has(now)) byId.set(was, byId.get(now));
+const BUILT = [...badges.map((b) => ({ ...b, meme: false })), ...memes.map((m) => ({ ...m, meme: true }))];
+export const STAMPS = [];
+export const byId = new Map();
+/* The dashboard can add stamps, rename them, or take them out of the book. One that is taken
+   out still shows on letters that already wear it. */
+export const UPLOAD = /^s-[0-9a-f]{18}\.(webp|png|jpg)$/;
+export function applyStamps({ added = [], edits = {}, off = [] } = {}) {
+  const mine = (Array.isArray(added) ? added : [])
+      .filter((s) => UPLOAD.test(s?.file || ""))
+      .map((s) => ({
+        id: s.file.split(".")[0],
+        url: "/u/" + s.file,
+        name: String(s.name || "Stamp").slice(0, 60),
+        category: String(s.category || "More").slice(0, 30),
+        desc: "",
+        w: +s.w || 300,
+        h: +s.h || 300,
+        adult: !!s.adult,
+        fresh: !!s.fresh,
+        meme: true
+      })),
+    gone = new Set(Array.isArray(off) ? off : []),
+    all = [...mine, ...BUILT.map((s) => (edits?.[s.id] ? { ...s, ...tidy(edits[s.id]) } : s))];
+  STAMPS.splice(0, STAMPS.length, ...all.filter((s) => !gone.has(s.id)));
+  byId.clear();
+  all.forEach((s) => byId.set(s.id, s));
+  // Two stamps from the first year were retired. Letters that wear one show its replacement.
+  for (const [was, now] of [
+    ["meme-ek-baar-dikha", "meme-drool-cat"],
+    ["meme-nobita-kaafi", "meme-padhne-wale"]
+  ])
+    if (byId.has(now)) byId.set(was, byId.get(now));
+}
+const tidy = (e) => {
+  const o = {};
+  if (typeof e.name === "string" && e.name.trim()) o.name = e.name.slice(0, 60);
+  if (typeof e.category === "string" && e.category.trim()) o.category = e.category.slice(0, 30);
+  if (typeof e.adult === "boolean") o.adult = e.adult;
+  if (typeof e.fresh === "boolean") o.fresh = e.fresh;
+  return o;
+};
+export const built = () => BUILT;
+applyStamps();
 export const unlocked = () => store.get("bhai_unlocked_stickers_v1", "") === "1";
 
 /* Some stamps are crude. They stay face down until the person holding the phone
@@ -52,7 +84,7 @@ export const art = (s) =>
   covered(s)
     ? h("img", { src: coverUrl, alt: "18+ stamp, hidden" })
     : s.meme
-      ? h("img", { src: src(s.id), alt: "", loading: "lazy", decoding: "async" })
+      ? h("img", { src: s.url || src(s.id), alt: "", loading: "lazy", decoding: "async" })
       : h("div", { html: s.svg.replace("<svg ", '<svg width="100%" height="100%" ') });
 // Real stamps come in all shapes, so a wide picture gets a wide stamp and nothing is cut off.
 const shape = (s) =>
@@ -91,7 +123,7 @@ export async function image(id) {
   if (covered(s)) return { img: await load(coverUrl), meme: true };
   const img = await load(
     s.meme
-      ? src(s.id)
+      ? s.url || src(s.id)
       : "data:image/svg+xml;charset=utf-8," +
           encodeURIComponent(
             s.svg.replace("<svg ", '<svg xmlns="http://www.w3.org/2000/svg" width="240" height="240" ')

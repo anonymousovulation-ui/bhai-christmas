@@ -28,7 +28,9 @@ export async function serve(port = 3000, { legacySeed } = {}) {
   process.env.BHAI_API = base;
   const share = (await import("../api/share.js")).default,
     alive = (await import("../api/keepalive.js")).default;
-  const S = { D, slow: 0, down: false, log: [] };
+  const settings = (await import("../api/site.js")).default,
+    files = new Map(); // stands in for Supabase storage
+  const S = { D, files, slow: 0, down: false, log: [] };
   const meta = (h) => String(h).replace("<head>", `<head>\n<meta name="bhai-api" content="${base}">`);
   const send = (res, c, b, t) => {
     res.statusCode = c;
@@ -55,9 +57,30 @@ export async function serve(port = 3000, { legacySeed } = {}) {
           const r = await D.rpc(fn, JSON.parse(b || "{}"), req.headers["x-test-ip"] || "7.7.7.7");
           return send(res, r.status, JSON.stringify(r.data), "application/json");
         } catch (e) {
-          return send(res, 400, JSON.stringify({ code: e.code || "P0001", message: e.message }), "application/json");
+          return send(res, 400, JSON.stringify({ code: e.code === "42883" ? "PGRST202" : e.code || "P0001", message: e.message }), "application/json");
         }
       }
+      const st = u.pathname.match(/^\/storage\/v1\/object\/media\/([\w.-]+)$/);
+      if (st) {
+        const bits = [];
+        for await (const c of req) bits.push(c);
+        const ok = (await D.rpc(req.method === "DELETE" ? "drop_ok" : "upload_ok", { p_name: st[1] })).data;
+        if (!ok || (req.method === "POST" && files.has(st[1]))) return send(res, 403, '{"message":"not allowed"}', "application/json");
+        req.method === "DELETE" ? files.delete(st[1]) : files.set(st[1], [Buffer.concat(bits), req.headers["content-type"]]);
+        return send(res, 200, "{}", "application/json");
+      }
+      if (u.pathname.startsWith("/u/")) {
+        const f = files.get(u.pathname.slice(3));
+        if (!f) return send(res, 404, "not found");
+        const m = (req.headers.range || "").match(/bytes=(\d+)-(\d*)/);
+        res.setHeader("Accept-Ranges", "bytes");
+        if (!m) return send(res, 200, f[0], f[1]);
+        const a = +m[1],
+          b = m[2] ? +m[2] : f[0].length - 1;
+        res.setHeader("Content-Range", `bytes ${a}-${b}/${f[0].length}`);
+        return send(res, 206, f[0].subarray(a, b + 1), f[1]);
+      }
+      if (u.pathname === "/admin") return send(res, 200, meta(fs.readFileSync(pub + "/admin.html", "utf8")), "text/html");
       const q = { query: Object.fromEntries(u.searchParams), headers: req.headers },
         m = u.pathname.match(/^\/t\/([^/]+)\/?$/);
       if (m) {
@@ -66,6 +89,7 @@ export async function serve(port = 3000, { legacySeed } = {}) {
         res.end = (b) => end(meta(b));
         return share(q, res);
       }
+      if (u.pathname === "/api/site") return settings(q, res);
       if (u.pathname === "/api/keepalive") return alive(q, res);
       const f = path.join(pub, path.normalize(u.pathname));
       if (f.startsWith(pub) && fs.existsSync(f) && fs.statSync(f).isFile()) {

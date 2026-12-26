@@ -18,7 +18,11 @@ export async function openDb({ legacy = true, seed } = {}) {
     if (seed) await seed(db);
   }
   const upgrade = movable(fs.readFileSync(here + "../supabase/upgrade_2027.sql", "utf8"));
-  const run = () => db.exec(upgrade);
+  const dash = movable(fs.readFileSync(here + "../supabase/dashboard.sql", "utf8"));
+  const run = async () => {
+    await db.exec(upgrade);
+    if (!process.env.NO_DASH) await db.exec(dash);
+  };
   let at = "";
   return {
     db,
@@ -32,7 +36,7 @@ export async function openDb({ legacy = true, seed } = {}) {
         args[k] && typeof args[k] === "object" && !Array.isArray(args[k]) ? JSON.stringify(args[k]) : args[k]
       );
       const cast = (k) =>
-        /config/.test(k)
+        /config|p_args/.test(k)
           ? "::jsonb"
           : k === "p_gift_id"
             ? "::uuid"
