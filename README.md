@@ -1,0 +1,68 @@
+# BHAI: a tree that remembers
+
+A Christmas tree friends leave sealed letters under. Letters open at midnight on 25 December (IST).
+Every year's letters stay inside the tree's rings, and the owner can reopen them any time.
+
+## Put it live
+
+Do these two steps in this order. Step 1 is safe while the old site is still up.
+
+### 1. Upgrade the database (Supabase)
+
+1. Supabase, your project, **SQL Editor**, **New query**.
+2. Paste all of `supabase/upgrade_2027.sql` and press **Run**.
+3. You should see one row: your trees, your 2026 letters, and the same number of letters backed up.
+
+It copies your live tables to `private.backup_trees_2026` and `private.backup_gifts_2026` first, and runs as one
+transaction: it finishes completely or changes nothing. Running it twice is fine.
+
+### 2. Replace the site (Vercel)
+
+Put everything in this folder into your repository in place of the old files, then push. The old `index.html`,
+`share.js` and `supabase_schema.sql` at the top level should go. Vercel serves `public/` as it is: no build needed.
+If your project has a build command or output folder set by hand in Vercel's settings, clear them.
+
+Check afterwards:
+
+- your own tree opens, and says how many 2026 letters it has;
+- `/api/keepalive` shows `{"awake":true,...}`;
+- Vercel, your project, **Cron Jobs** lists four jobs.
+
+## Keeping the letters safe for a year
+
+- **Supabase pauses free projects that go quiet for a week.** `api/keepalive.js` writes to the database four times a
+  day to prevent that. Supabase doesn't promise a number that is always enough, so if they email you a pause warning,
+  open the dashboard and press Restore. The paid plan is never paused and has daily backups.
+- **Free projects have no automatic backups.** Every few months: Supabase, **Table Editor**, `gifts`, **Export**, CSV.
+  Same for `trees`.
+- Owners can save their own letters: Rings, **Download every letter**.
+
+## How the years work
+
+| When (IST) | What happens |
+| --- | --- |
+| 7 January | Last Christmas moves into the rings. The same tree, on the same link, starts collecting for the next one. |
+| Until 24 December | Letters are sealed. The lock is in the database, not on the phone. |
+| 25 December, 00:00 | Everything for that year opens. |
+| Until 6 January | Late letters can be opened right away. |
+
+A letter can also be sealed for a later Christmas, up to ten years ahead.
+
+## Changing things
+
+Source is in `src/`, and `public/a/` is built from it.
+
+```
+npm install
+npm run dev       # the whole site at localhost:3000, with its own throwaway database
+npm test          # 40 checks on the database upgrade, including next Christmas
+npm run bundle    # rebuild public/ after changing src/
+```
+
+`src/config.json` holds the Supabase address and **publishable** key. Never put a secret key there.
+
+## Stamps, songs and sounds
+
+- Meme stamps are the pictures in `public/s/`, and their names are in `src/memes.json`. To add one, save a `.webp` there (about 300 pixels on its longest side), add a line to `memes.json` with its `w` and `h`, and run `npm run bundle`.
+- A stamp marked `"adult": true` stays covered everywhere until the person says they are 18.
+- `public/m/` holds the sound files: `balle-balle.m4a` (the song), `santa-reindeer.m4a` (Santa's story), and the site's own tunes. The tunes are written in `src/audio.js`. After changing one, run `node dev/tunes.mjs`.

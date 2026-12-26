@@ -1,0 +1,10 @@
+{
+  "cleanUrls": true,
+  "redirects": [
+    { "source": "/", "has": [{ "type": "query", "key": "tree", "value": "(?<slug>[A-Za-z0-9-]+)" }], "destination": "/t/:slug", "permanent": false }
+  ],
+  "rewrites": [
+    { "source": "/t/:slug", "destination": "/api/share?slug=:slug" },
+    { "source": "/(.*)", "destination": "/" }
+  ]
+}

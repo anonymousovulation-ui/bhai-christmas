@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en" data-theme="classic">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
+    />
+    <title>BHAI: a Christmas tree that remembers</title>
+    <meta
+      name="description"
+      content="Friends leave sealed letters under your tree. Nobody can open one before midnight on Christmas, and every year's letters are kept."
+    />
+    <meta name="theme-color" content="#0c1636" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="BHAI" />
+    <meta property="og:title" content="BHAI: a Christmas tree that remembers" />
+    <meta
+      property="og:description"
+      content="Friends leave sealed letters under your tree. They open at midnight on Christmas, and every year's letters are kept."
+    />
+    <meta property="og:image" content="https://bhai-christmas.vercel.app/og.jpg" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href="/icon.png" />
+    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
+    <link rel="preload" href="/f/rozha.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/f/anek.woff2" as="font" type="font/woff2" crossorigin />
+    %PRELOAD%
+    <link rel="stylesheet" href="%CSS%" />
+    <!--DATA-->
+  </head>
+  <body class="booting">
+    <div id="gl"></div>
+    <div id="shade" aria-hidden="true"></div>
+    <div id="ui"></div>
+    <div id="sheet-root"></div>
+    <div id="letter-root"></div>
+    <div id="toasts" role="status" aria-live="polite"></div>
+    <!-- Drawn before any script arrives: a fogged window with the lights already on. -->
+    <div id="pane" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+    <noscript
+      ><p class="nojs">
+        This tree needs JavaScript to grow. Turn it on in your browser settings and reload.
+      </p></noscript
+    >
+    <script type="module" src="%JS%"></script>
+  </body>
+</html>

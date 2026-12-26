@@ -1,0 +1,20 @@
+{
+  "name": "bhai-christmas",
+  "version": "2027.0.0",
+  "private": true,
+  "type": "module",
+  "description": "BHAI: a Christmas tree that keeps every year's letters.",
+  "scripts": {
+    "bundle": "node dev/bundle.mjs",
+    "dev": "node dev/bundle.mjs && node dev/server.mjs",
+    "test": "node dev/test-sql.mjs"
+  },
+  "devDependencies": {
+    "@electric-sql/pglite": "^0.6.4",
+    "@fontsource-variable/anek-latin": "^6.0.0",
+    "@fontsource/kalam": "^6.0.0",
+    "@fontsource/rozha-one": "^6.0.0",
+    "esbuild": "^0.28.2",
+    "three": "^0.188.0"
+  }
+}
