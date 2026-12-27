@@ -354,8 +354,8 @@ export const local = {
       g = t.gifts.find((x) => x.id === p_gift_id);
     if (!g) throw bad("Gift not found.");
     if (!open(g.season)) throw bad(`This one stays sealed until 25 December ${g.season}, 00:00 IST.`);
+    if (!g.is_opened) g.opened_at = new Date(now()).toISOString();
     g.is_opened = true;
-    g.opened_at ||= new Date(now()).toISOString();
     keep(t);
     return { ...g };
   },

@@ -554,7 +554,8 @@ begin
   if now() < private.reveal_of(g.season) then
     raise exception 'This one stays sealed until 25 December %, 00:00 IST.', g.season using errcode = '42501';
   end if;
-  update public.gifts set is_opened = true, opened_at = coalesce(opened_at, now()) where id = g.id returning * into g;
+  -- Opened before times were kept? Reading it again isn't the first opening, so the time stays empty.
+  update public.gifts set opened_at = case when is_opened then opened_at else now() end, is_opened = true where id = g.id returning * into g;
   return private.gift_json(g) || jsonb_build_object('message', g.message, 'reply', g.reply, 'opened_at', g.opened_at);
 end $$;
 
