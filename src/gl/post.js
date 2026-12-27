@@ -40,7 +40,7 @@ export class Post {
       { tA: { value: null }, uT: { value: new THREE.Vector2() }, uFirst: { value: 0 } }
     );
     this.mUp = pass(
-      `uniform sampler2D tA, tB; uniform vec2 uT; uniform float uW; void main(){ vec3 s = vec3(0.); s += texture2D(tB, vUv).rgb * 4.; for (int i = 0; i < 4; i++) { float f = float(i); vec2 o = vec2(mod(f, 2.) * 2. - 1., floor(f / 2.) * 2. - 1.); s += texture2D(tB, vUv + o * uT).rgb; s += texture2D(tB, vUv + (i < 2 ? vec2(o.x, 0.) : vec2(0., o.x)) * uT).rgb * 2.; } gl_FragColor = vec4(mix(texture2D(tA, vUv).rgb, s / 16., uW), 1.); }`,
+      `uniform sampler2D tA, tB; uniform vec2 uT; uniform float uW; void main(){ vec2 o = uT * .5; vec3 s = texture2D(tB, vUv + o).rgb + texture2D(tB, vUv - o).rgb + texture2D(tB, vUv + vec2(o.x, -o.y)).rgb + texture2D(tB, vUv - vec2(o.x, -o.y)).rgb; gl_FragColor = vec4(mix(texture2D(tA, vUv).rgb, s * .25, uW), 1.); }`,
       { tA: { value: null }, tB: { value: null }, uT: { value: new THREE.Vector2() }, uW: { value: 0.62 } }
     );
     const D = `uniform sampler2D tC, tD; uniform float uNear, uFar, uFocus, uAp, uMax; float lin(vec2 p){ float z = texture2D(tD, p).x * 2. - 1.; return 2. * uNear * uFar / (uFar + uNear - z * (uFar - uNear)); } float coc(float z){ float d = abs(z - uFocus); return clamp(max(0., d - uFocus * .09) / z * uAp, 0., uMax); }`;
@@ -66,7 +66,7 @@ export class Post {
     this.mDof = pass(
       `uniform sampler2D tP; uniform vec2 uT; uniform float uFocus, uAp, uMax, uStep; float coc(float z){ float d = abs(z - uFocus); return clamp(max(0., d - uFocus * .09) / z * uAp, 0., uMax); }
       void main(){ vec4 m0 = texture2D(tP, vUv); float cz = m0.a, cs = coc(cz), n = 1., near = 0., st = STEP * uStep, r = st, a = 0.; vec3 c = m0.rgb;
-        for (int i = 0; i < TAPS; i++) { if (r > uMax) break; a += 2.39996323; vec4 s = texture2D(tP, vUv + vec2(cos(a), sin(a)) * uT * r); float z = s.a, q = coc(z); if (z > cz) q = clamp(q, 0., cs * 2.); float m = sst(r - .7, r + .7, q); c += mix(c / n, s.rgb, m); n += 1.; if (z < cz - .5) near += m; r += st / r; }
+        for (int i = 0; i < TAPS; i++) { if (r > uMax || (i == 14 && near == 0. && cs < .3)) break; a += 2.39996323; vec4 s = texture2D(tP, vUv + vec2(cos(a), sin(a)) * uT * r); float z = s.a, q = coc(z); if (z > cz) q = clamp(q, 0., cs * 2.); float m = sst(r - .7, r + .7, q); c += mix(c / n, s.rgb, m); n += 1.; if (z < cz - .5) near += m; r += st / r; }
         gl_FragColor = vec4(c / n, max(cs, uMax * near / n * 2.) / uMax); }`,
       this.dofU,
       { TAPS: tier >= 3 ? 48 : 34, STEP: tier >= 3 ? (touch ? "1.45" : "1.2") : "1.75" }
@@ -166,6 +166,19 @@ export class Post {
     this.compU.uAsp.value = w / h;
     this.compU.uRes.value.set(w, h);
     return this;
+  }
+  // Get the lens ready alongside everything else, instead of on the first frame.
+  ready() {
+    const g = new THREE.Scene();
+    for (const m of [this.mDown, this.mUp, this.mComp, ...(this.dofOn ? [this.mPre, this.mDof] : [])]) {
+      const x = new THREE.Mesh(tri, m);
+      x.frustumCulled = false;
+      g.add(x);
+    }
+    this.r.setRenderTarget(this.up[0] || null);
+    const a = this.r.compileAsync(g, this.cam);
+    this.r.setRenderTarget(null);
+    return a;
   }
   draw(mat, target) {
     this.mesh.material = mat;

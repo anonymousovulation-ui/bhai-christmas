@@ -67,6 +67,7 @@ export class Stage {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.VSMShadowMap;
     r.shadowMap.autoUpdate = false;
+    r.debug.checkShaderErrors = /^(localhost|127\.)/.test(location.hostname) && !/fast/.test(location.search); // asking after each one makes the phone build them one at a time
     r.domElement.setAttribute("role", "img");
     r.domElement.setAttribute("aria-label", "A 3D Christmas tree with lights, decorations and gifts under it. The gifts are also in the Gifts list.");
     host.appendChild(r.domElement);
@@ -176,8 +177,7 @@ export class Stage {
     this.ct = setTimeout(() => (this.wantCube = true), this.booted ? 260 : 0);
   }
   // Photograph the real scene in all six directions, for true reflections.
-  capture() {
-    this.wantCube = false;
+  probe() {
     const N = this.tier >= 2 ? 160 : 96;
     this.cubeRT ||= new THREE.WebGLCubeRenderTarget(N, {
       type: THREE.HalfFloatType,
@@ -186,6 +186,22 @@ export class Stage {
     });
     this.cube ||= new THREE.CubeCamera(0.3, 80, this.cubeRT);
     this.cube.position.set(0.6, 2.1, 4.3);
+    this.pm ||= new THREE.PMREMGenerator(this.r);
+  }
+  reflect() {
+    const old = this.pmRT;
+    this.pmRT = this.pm.fromCubemap(this.cubeRT.texture);
+    this.scene.environment = this.pmRT.texture;
+    this.scene.environmentIntensity = 1.05;
+    old?.dispose();
+    ENV.uCube.value = this.cubeRT.texture;
+  }
+  blankSky() {
+    this.probe();
+    this.cube.update(this.r, new THREE.Scene());
+    this.reflect();
+  }
+  softboxes() {
     if (!this.soft) {
       this.soft = new THREE.Group();
       for (const [x, y, z, w, h, c, k] of [
@@ -203,6 +219,11 @@ export class Stage {
       }
       this.scene.add(this.soft);
     }
+  }
+  capture() {
+    this.wantCube = false;
+    this.probe();
+    this.softboxes();
     const hide = [this.decor.group, this.hero.group, this.fx.pts, this.fx.w].filter(Boolean),
       vis = hide.map((h) => h.visible);
     hide.forEach((h) => (h.visible = false));
@@ -214,13 +235,7 @@ export class Stage {
     this.r.toneMapping = tm;
     this.soft.visible = false;
     hide.forEach((h, i) => (h.visible = vis[i]));
-    this.pm ||= new THREE.PMREMGenerator(this.r);
-    const old = this.pmRT;
-    this.pmRT = this.pm.fromCubemap(this.cubeRT.texture);
-    this.scene.environment = this.pmRT.texture;
-    this.scene.environmentIntensity = 1.05;
-    old?.dispose();
-    ENV.uCube.value = this.cubeRT.texture;
+    this.reflect();
   }
   /* ---- framing ---- */
   resize() {
@@ -658,11 +673,17 @@ export class Stage {
   // Build the shaders before the first frame anyone sees, without holding the page still for it.
   async warm() {
     if (!this.r.compileAsync) return;
-    if (!this.scene.environment) this.capture();
+    // A blank sky first, the same size as the real one: materials are then built once, for good,
+    // rather than once without reflections and again with them.
+    if (!this.scene.environment) this.blankSky();
+    this.softboxes();
+    this.soft.visible = true;
     this.r.setRenderTarget(this.post?.main || null);
     const done = this.r.compileAsync(this.scene, this.cam);
     this.r.setRenderTarget(null);
-    await Promise.race([done, new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+    this.soft.visible = false;
+    await Promise.race([Promise.all([done, this.post?.ready()]), new Promise((r) => setTimeout(r, 6000))]).catch(() => {});
+    this.wantCube = true;
   }
   start() {
     if (this.running) return;
@@ -685,6 +706,7 @@ export class Stage {
     this.last = now;
     this.govern(gap / 1000);
     this.frame(Math.min(gap / 1000, 0.09));
+    this.onframe?.();
   }
   /* Keep it smooth by trading sharpness and the fineness of the blur, a rung at a time.
      Nothing you chose is ever switched off. */

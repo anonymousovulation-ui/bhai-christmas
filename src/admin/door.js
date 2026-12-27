@@ -12,6 +12,7 @@ export function enter(s) {
   store.set(TOKEN, s.token);
 }
 export function leave() {
+  store.set("bhai_admin_seen", null); // nothing from in here stays behind
   door.token = "";
   door.me = null;
   store.set(TOKEN, null);

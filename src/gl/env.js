@@ -84,7 +84,7 @@ function sky(m, o) {
       }`
   });
   const s = new THREE.Mesh(new THREE.SphereGeometry(60, 32, 20), mat);
-  s.renderOrder = -5;
+  s.renderOrder = 5; // painted last, so only where nothing stands in front of it
   s.frustumCulled = false;
   return s;
 }
@@ -220,18 +220,18 @@ function ground(kind, m, tier) {
     mat = soften(
       new THREE.MeshPhysicalMaterial({
         color: "#5e86ab",
-        roughness: 0.16,
+        roughness: 0.42,
         metalness: 0.1,
         bumpMap: N,
         bumpScale: 0.5,
-        clearcoat: 1,
-        clearcoatRoughness: 0.12
+        clearcoat: 0.4,
+        clearcoatRoughness: 0.42
       }),
       { sss: "#4fd0c0", amount: 0.3, pool: 0.5 }
     );
   else if (kind === "wood") {
     const t = tex(planks(), { srgb: true, repeat: [1, 1], aniso: 8 });
-    mat = soften(new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1, roughness: 0.34 }), {
+    mat = soften(new THREE.MeshStandardMaterial({ map: t, bumpMap: t, bumpScale: 1, roughness: 0.46 }), {
       amount: 0,
       pool: 0.8
     });

@@ -474,7 +474,10 @@ export function share() {
           photo();
         },
         "photo"
-      )
+      ),
+      A.stage &&
+        window.MediaRecorder &&
+        btn("alt wide", "Film it turning, 6 seconds", (e) => busy(e.currentTarget, () => import("./extra.js").then((m) => (m.canFilm() ? m.film() : toast("This browser can’t film. The photo works."))).catch(fail)), "film")
     ]
   });
 }

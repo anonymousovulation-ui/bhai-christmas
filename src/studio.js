@@ -1,5 +1,6 @@
 // Dressing the tree: every change shows on it straight away and saves itself.
 import { A, api, through, paint, play, buzz, mood } from "./app.js";
+import { store } from "./store.js";
 import * as D from "./data.js";
 import { $, h, btn, icon, icoBtn, sheet, dismiss, toast, fail, pickRow, chips, lab } from "./ui.js";
 import { stampGrid } from "./gift.js";
@@ -153,7 +154,71 @@ const set = (k, v, full) => {
   rebuild(!full);
   touch();
 };
+/* Looks you want to come back to. Everything but what's hanging on the branches. */
+function savedLooks() {
+  const box = h("div");
+  let sel = "";
+  const draw = () => {
+    const L = store.looks();
+    box.replaceChildren(
+      lab("Saved looks", L.length ? "" : `kept on this ${innerWidth < 900 ? "phone" : "device"}`),
+      h(
+        "div",
+        { cls: "strip" },
+        L.map((l) =>
+          h(
+            "button",
+            {
+              type: "button",
+              cls: "chip",
+              "aria-pressed": String(l.id === sel),
+              onclick: () => {
+                sel = l.id;
+                A.tree.theme = l.theme;
+                Object.assign(c(), structuredClone(l.look));
+                play("pick");
+                rebuild();
+                touch();
+                draw();
+              }
+            },
+            l.name
+          )
+        ),
+        h(
+          "button",
+          {
+            type: "button",
+            cls: "chip",
+            onclick: () => {
+              const { decor, mood, ...look } = structuredClone(c()),
+                m = D.THEMES.find((t) => t.id === A.tree.theme)?.name || "Look",
+                n = L.filter((l) => l.name.startsWith(m)).length;
+              if (L.length >= 8) return toast("Eight looks is the most. Forget one first.", { bad: true });
+              sel = D.newId("k");
+              store.put("bhai_looks", [...L, { id: sel, name: n ? `${m} ${n + 1}` : m, theme: A.tree.theme, look }]);
+              play("found");
+              toast("Look saved");
+              draw();
+            }
+          },
+          "+ Save this one"
+        )
+      ),
+      sel
+        ? btn("link", "Forget this look", () => {
+            store.put("bhai_looks", store.looks().filter((l) => l.id !== sel));
+            sel = "";
+            draw();
+          })
+        : ""
+    );
+  };
+  draw();
+  return box;
+}
 const look = () => [
+  savedLooks(),
   h(
     "div",
     {},

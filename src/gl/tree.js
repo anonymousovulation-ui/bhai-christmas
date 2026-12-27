@@ -592,7 +592,12 @@ export class Tree {
           "varying float vD; varying vec3 vQ; void main(){ vQ = position; vec4 mv = modelViewMatrix * vec4(position, 1.); vD = length(mv.xyz); gl_Position = projectionMatrix * mv; }",
         fragmentShader:
           GLSL +
-          `varying float vD; varying vec3 vQ; uniform vec3 uC; uniform sampler2D uNoise; void main(){ float a = atan(vQ.x, vQ.z); float n = texture2D(uNoise, vec2(a * 1.9, vQ.y * .22)).g * texture2D(uNoise, vec2(a * 5., vQ.y * .9)).r; gl_FragColor = vec4(fogged(uC * (.04 + 1.1 * n * n), vD), 1.);
+          `varying float vD; varying vec3 vQ; uniform vec3 uC, uGlow; uniform float uGlowK; uniform sampler2D uNoise; void main(){ float a = atan(vQ.x, vQ.z); float n = texture2D(uNoise, vec2(a * 1.3, vQ.y * .55)).g * texture2D(uNoise, vec2(a * 5., vQ.y * .9)).r; 
+        vec3 c = mix(uC, vec3(dot(uC, vec3(.33))), .35) * (.3 + 1.2 * n);
+        // Lights deep inside, half hidden: a soft glow on the inner boughs, and a few small points.
+        float in1 = texture2D(uNoise, vec2(a * .8, vQ.y * .16 + .3)).r; c += (uC * 2.2 + .012) * uGlow * uGlowK * sst(.3, .75, in1) * 1.1;
+        vec2 g = vec2(a * 3.1831, vQ.y * 2.6), id = floor(g); float r = h11(dot(id, vec2(12.7, 57.3))); vec2 q = fract(g) - .5 - (vec2(h11(r * 71.), h11(r * 37.)) - .5) * .6; float p = step(.42, r) * exp(-dot(q, q) * mix(22., 80., h11(r * 19.))); c += uGlow * uGlowK * p * (.55 + .45 * sin(uTime * (.6 + r) + r * 40.)) * 1.1;
+        gl_FragColor = vec4(fogged(c, vD), 1.);
         #include <tonemapping_fragment>
         #include <colorspace_fragment>
       }`

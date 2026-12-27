@@ -319,7 +319,11 @@ export function soften(mat, { sss = "#8fb0ff", amount = 0.35, sparkle = 0, pool 
       vec3 V = normalize(cameraPosition - vWp), N = inverseTransformDirection(normal, viewMatrix);
       float back = pow(clamp(dot(V, -normalize(uRimDir + N * .5)), 0., 1.), 2.) + .35 * pow(clamp(1. - abs(dot(V, N)), 0., 1.), 2.);
       outgoingLight += uSss * diffuseColor.rgb * back * ${amount.toFixed(3)};
-      ${pool ? `float rr = dot(vWp.xz, vWp.xz); outgoingLight += diffuseColor.rgb * uGlow * uGlowK * ${pool.toFixed(3)} * (1. / (1. + rr * rr * .035)) * exp(-vWp.y * .5);` : ""}
+      ${pool ? `float rr = dot(vWp.xz, vWp.xz), near = 1. / (1. + rr * rr * .035);
+      // The lights reach out across the floor, broken up by the branches they shine through.
+      float an = atan(vWp.x, vWp.z), rad = sqrt(rr), rays = .5 + .5 * sin(an * 9. + sin(rad * 1.7) * 1.3) * sin(an * 23. - rad * 2.1);
+      float far = exp(-rr * .034) * (.42 + .5 * rays) * sst(.9, 2.4, rad);
+      outgoingLight += diffuseColor.rgb * uGlow * uGlowK * ${pool.toFixed(3)} * (near + far * .95) * exp(-vWp.y * .5);` : ""}
       ${
         sparkle
           ? `{ vec3 c = floor(vWp * 34.); vec3 r = h33(c); vec3 q = fract(vWp * 34.) - r; vec3 gn = normalize(r - .5);

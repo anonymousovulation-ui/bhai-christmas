@@ -884,6 +884,15 @@ svg.i {
   text-align: center;
   animation: rise 0.5s var(--out) both;
 }
+/* a little dusk behind the words, so they read on bright snow too */
+.placebar::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  inset: -110px -16px calc(-20px - var(--sb));
+  pointer-events: none;
+  background: linear-gradient(transparent, color-mix(in srgb, var(--night) 78%, transparent) 62%);
+}
 .placebar p {
   font: 400 26px/1.15 var(--display);
   text-shadow: 0 2px 16px #000a;
@@ -2104,6 +2113,7 @@ input[type="range"]::-moz-range-thumb {
   }
   .sheet:not(.full) {
     bottom: 0;
+    max-height: none;
   }
   .sheet.on {
     transform: none;
@@ -2123,6 +2133,10 @@ input[type="range"]::-moz-range-thumb {
     inset: auto auto 40px 56px;
     margin: 0;
     width: 440px;
+  }
+  .placebar::before {
+    inset: -180px auto -48px -56px;
+    width: 100vw;
   }
   .placebar {
     inset: auto auto 48px 56px;
@@ -2543,4 +2557,68 @@ body:has(.letter.on) #ui .dock {
   .rc-sum b {
     font-size: 32px;
   }
+}
+
+/* the page is ready before the 3D is: the fogged window waits behind the buttons */
+.arriving #pane,
+#pane.gone {
+  z-index: 2;
+}
+
+/* writing ideas, sifting, filming */
+.idea {
+  padding: 14px;
+  background: #edf4fa;
+  border: 1px solid var(--line);
+  border-radius: 4px;
+}
+.idea p {
+  font: 400 19px/1.4 var(--hand);
+}
+.idea .mini {
+  text-align: center;
+}
+.quietly {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 22px;
+}
+.sift {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  margin: 16px 0 6px;
+}
+.filming {
+  position: fixed;
+  z-index: 40;
+  top: calc(14px + var(--st));
+  left: 50%;
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 8px 6px 16px;
+  border-radius: 4px;
+  background: var(--paper);
+  color: var(--ink);
+  font-weight: 600;
+}
+.filming i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--red);
+  animation: breathe 0.8s infinite alternate;
+}
+.onfilm #ui {
+  visibility: hidden;
+}
+.film {
+  display: block;
+  margin: 0 auto;
+  height: min(52dvh, 520px);
+  aspect-ratio: 9 / 16;
+  border-radius: 4px;
+  background: var(--night);
 }

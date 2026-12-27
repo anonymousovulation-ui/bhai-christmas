@@ -201,6 +201,11 @@ function fit() {
       A.stage?.inset({ t: 46, b: A.dockH, r: body.classList.contains("quiet") ? 0 : A.dockR });
   });
 }
+// On a wide screen a panel takes the right side, so the tree steps into the space that's left.
+document.addEventListener("panel", () => {
+  if (innerWidth < 900 || A.stage?.mode !== "tree" || body.classList.contains("placing") || body.classList.contains("quiet")) return;
+  A.stage.inset({ r: sheetOpen() ? -56 : A.dockR });
+});
 A.dock = () => {
   drawClock();
   $(".banner")?.remove();
@@ -1006,7 +1011,18 @@ const fresh = freshen(() => {
       A.flat = true;
     });
   const tree = slug ? go(slug, true) : data;
-  await Promise.all([load, tree]);
+  // Everything but the 3D is ready long before the 3D is, so it's yours to use straight away.
+  await tree;
+  body.classList.remove("booting");
+  body.classList.add("arriving");
+  const intro = $("#about");
+  if (intro) {
+    intro.hidden = true; // the app's own words take over; these stay for the menu
+    if (slug) intro.remove();
+  }
+  mk.turn.hidden = true;
+  fit();
+  await load;
   if (A.tree) paint();
   A.booted = true;
   const S = A.stage,
@@ -1026,13 +1042,8 @@ const fresh = freshen(() => {
       { ms: 9000 }
     );
   }
-  body.classList.remove("booting");
+  body.classList.remove("arriving");
   mk.turn.hidden = !S;
-  const intro = $("#about");
-  if (intro) {
-    intro.hidden = true; // the app's own words take over; these stay for the menu
-    if (slug) intro.remove();
-  }
   if (S) {
     // The drawn window and the real one are both fogged here, so one melts into the other.
     pane.classList.add("gone");

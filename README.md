@@ -95,3 +95,9 @@ Only `/` and `/what-to-write` are for search engines, and are in `public/sitemap
 
 Tests: `npm test` checks the database rules. `node dev/room.mjs` walks through the dashboard, `node dev/extras.mjs` the newer
 features, and `NO_DASH=1 node dev/before.mjs` the site on a database without the dashboard.
+
+## Added on 27 and 28 December 2026
+- The page can be used before the 3D arrives; the tree fades in behind it.
+- Six-second film of the tree (`src/extra.js`), writing ideas, letters read aloud by the phone's own voices only, favourites, searching the letters (six or more), saved looks. Favourites and looks stay in the browser.
+- Dashboard: Find anything (`/`), comparison with the days before, two spreadsheet downloads, last numbers shown at once.
+- `node dev/more.mjs` tests all of these; `node dev/sweep.mjs s|m|l|d` checks every screen for clipped or covered words.

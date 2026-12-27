@@ -673,9 +673,9 @@ html:has(.room.out) {
 .room #toasts > :not(:last-child) {
   display: none;
 }
+/* a message never covers the title of what it's about */
 .room:has(.sheet.on) #toasts {
-  top: calc(64px + var(--st));
-  bottom: auto;
+  bottom: calc(20px + var(--sb));
 }
 @media (min-width: 900px) {
   .room #toasts {
@@ -702,4 +702,18 @@ html:has(.room.out) {
 .asrows p {
   margin-bottom: 10px;
   font-size: 16px;
+}
+
+.head .ico {
+  margin-left: auto;
+}
+.head .ico + .mini {
+  margin-left: 0;
+}
+.tiles .vs {
+  display: block;
+  margin-top: 2px;
+}
+.room .link {
+  text-shadow: none;
 }

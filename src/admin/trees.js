@@ -1,9 +1,9 @@
-import { h, btn, icon, chips, toast, fail, copy, sheet, dismiss, item } from "../ui.js";
+import { h, btn, icon, busy, chips, toast, fail, copy, sheet, dismiss, item } from "../ui.js";
 import { byId, perforated, applyStamps } from "../stamps.js";
 import { THEMES, ENVS } from "../data.js";
 import { ask, part, door } from "./door.js";
 import { bars, num } from "./charts.js";
-import { can, day, when, ago, field, waiting, sorry, sure, recount } from "./admin.js";
+import { can, day, when, ago, field, waiting, sorry, sure, recount, csv } from "./admin.js";
 const nameOf = (list, id) => list.find((x) => x.id === id)?.name || id || "Not set",
   plural = (n, a) => `${num(n)} ${n === 1 ? a : a + "s"}`,
   chip = (t, c = "") => h("em", { cls: "tag " + c }, t);
@@ -83,7 +83,18 @@ export default async function (page, { sub, alive }) {
         (v) => ((sort = v), L.load()),
         true
       ),
-      ...L.els
+      ...L.els,
+      btn("link", "Download the list of trees", (e) =>
+        busy(e.currentTarget, async () => {
+          const all = [];
+          for (let skip = 0, r; skip < 5000; skip += r.rows.length) {
+            r = await ask("trees", { q: "", sort: "new", skip });
+            all.push(...r.rows);
+            if (!r.rows.length || all.length >= r.total) break;
+          }
+          csv("bhai-trees", ["Name", "Link", "Planted", "Letters", "Last letter", "Hidden"], all.map((t) => [t.name, `${location.origin}/t/${t.slug}`, day(t.created_at, { day: "numeric", month: "short", year: "numeric" }), +t.letters, t.last_letter ? day(t.last_letter, { day: "numeric", month: "short", year: "numeric" }) : "", t.hidden ? "yes" : ""]));
+        }).catch(fail)
+      )
     );
     L.load();
   }

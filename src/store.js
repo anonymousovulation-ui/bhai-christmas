@@ -68,6 +68,17 @@ export const store = {
     m[k] = Math.max(0, (m[k] || 0) + by);
     this.put("bhai_gifts_on_v2", m);
   },
+  // Letters you love, and looks you've saved. Kept on this phone.
+  hearts: (slug) => json("bhai_hearts", {})[slug] || [],
+  heart(slug, id) {
+    const m = json("bhai_hearts", {}),
+      L = m[slug] || [],
+      on = !L.includes(id);
+    m[slug] = on ? [...L, id].slice(-400) : L.filter((x) => x !== id);
+    this.put("bhai_hearts", m);
+    return on;
+  },
+  looks: () => json("bhai_looks", []),
   receipts: () => json("bhai_sent_v1", []),
   addReceipt(r) {
     this.put("bhai_sent_v1", [r, ...json("bhai_sent_v1", [])].slice(0, 100));

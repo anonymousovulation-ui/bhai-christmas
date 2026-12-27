@@ -3,7 +3,8 @@ import { byId, perforated, applyStamps } from "../stamps.js";
 import { SHAPES, THEMES, ENVS } from "../data.js";
 import { ask, part, door } from "./door.js";
 import { bars, ranks, num } from "./charts.js";
-import { panel, open, can, day, sorry, waiting } from "./admin.js";
+import { panel, open, can, day, sorry, waiting, csv } from "./admin.js";
+import { store } from "../store.js";
 import { treeSheet } from "./trees.js";
 const RANGE = [
     ["7", "7 days"],
@@ -36,16 +37,47 @@ export default async function (page, { alive }) {
   const top = h("div", { cls: "now" }),
     body = h("div", { cls: "stack" });
   let D = null;
+  let before = null;
   const load = async (quiet) => {
-    if (!quiet) body.replaceChildren(waiting());
+    // Last time's numbers straight away, then today's.
+    const n = days,
+      kept = !quiet && store.json("bhai_admin_seen", {})[n];
+    if (kept) {
+      D = kept;
+      before = null;
+      draw();
+    } else if (!quiet) body.replaceChildren(waiting());
     try {
-      const d = await ask("overview", { days: +days });
-      if (!alive()) return;
+      const d = await ask("overview", { days: +n });
+      if (!alive() || days !== n) return; // another stretch was chosen while this was on its way
       D = d;
-      draw(quiet);
+      draw(quiet || !!kept);
+      if (!quiet) {
+        store.put("bhai_admin_seen", { [n]: d });
+        compare();
+      }
     } catch (e) {
-      if (alive() && !quiet) body.replaceChildren(sorry(e, () => load()));
+      if (alive() && !quiet && days === n) kept ? toast(e.message, { bad: true }) : body.replaceChildren(sorry(e, () => load()));
     }
+  };
+  // How this compares with the same stretch of days just before it.
+  async function compare() {
+    const n = +days;
+    if (n > 90) return;
+    try {
+      const d = await ask("overview", { days: n * 2 });
+      if (!alive() || +days !== n) return;
+      before = { since: d.since, from: d.days[0].d, rows: d.days.slice(0, n) };
+      draw();
+    } catch {}
+  }
+  const change = (k, was) => {
+    if (!before || +days > 90) return "";
+    if ((k === "views" || k === "visitors") && (!before.since || before.from < before.since)) return ""; // not counted back then
+    const old = before.rows.reduce((a, r) => a + +r[k], 0);
+    if (!old) return was ? "none in the days before" : "";
+    const p = Math.round((was / old - 1) * 100);
+    return p ? `${Math.abs(p)}% ${p > 0 ? "more" : "fewer"} than the ${days} days before` : `same as the ${days} days before`;
   };
   const chartRows = () => {
     const R = D.days;
@@ -65,6 +97,9 @@ export default async function (page, { alive }) {
       late = traffic && (!D.since || D.days[0].d < D.since);
     chartBox.replaceChildren(
       bars(chartRows(), { name, table: "Day" }),
+      btn("link", "Download these numbers", () =>
+        csv(`bhai-${days}-days`, ["Day", ...WHAT.map((w) => w[1])], D.days.map((r) => [r.d, ...WHAT.map((w) => +r[w[0]])]))
+      ),
       late || what === "visitors"
         ? h(
             "p",
@@ -102,7 +137,8 @@ export default async function (page, { alive }) {
             },
             h("span", {}, n),
             h("b", {}, num(sum(k))),
-            h("small", {}, `${num(td[k])} today`)
+            h("small", {}, `${num(td[k])} today`),
+            change(k, sum(k)) && h("small", { cls: "vs" }, change(k, sum(k)))
           )
         )
       );

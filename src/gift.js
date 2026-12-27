@@ -407,6 +407,11 @@ function letterStep() {
         "div",
         { cls: "foot" },
         trap,
+        ideas(ta, () => {
+          D.msg = ta.value;
+          count();
+          keep();
+        }),
         nameBox,
         toggle("Send without a name", "They’ll only see “Anonymous”, even after opening.", D.anon, (v) => {
           D.anon = v;
@@ -421,6 +426,86 @@ function letterStep() {
   count();
   document.fonts.ready.then(count);
 }
+/* ---------- Something to start from ---------- */
+const IDEAS = [
+  "The moment I knew we’d be friends for a long time was ",
+  "You showed up for me this year when ",
+  "My favourite photo of us is the one where ",
+  "If we could repeat one day from this year, I’d pick ",
+  "One thing you do without noticing that makes my day better: ",
+  "I was wrong about ",
+  "Three things I hope you do next year: ",
+  "Something you told me once that I still think about: ",
+  "I never said thank you properly for ",
+  "Yaad hai woh raat jab hum ",
+  "Ek baat jo maine tujhe kabhi seedhe nahi boli: ",
+  "Agle saal ka plan: ",
+  "Sorry us din ke liye. ",
+  "Is saal tune jo kiya, uspe mujhe proud hai. "
+];
+function ideas(ta, done) {
+  let i = Math.floor(Math.random() * IDEAS.length);
+  const t = h("p", { "aria-live": "polite" }),
+    show = () => (t.textContent = IDEAS[i].trim() + (/[.]\s*$/.test(IDEAS[i]) ? "" : "…")),
+    box = h(
+      "div",
+      { cls: "idea", hidden: true },
+      t,
+      h(
+        "div",
+        { cls: "row", style: "margin:10px 0 0" },
+        btn("mini", "Another", () => ((i = (i + 1) % IDEAS.length), play("paper"), show())),
+        btn("mini red", "Start with this", () => {
+          const v = ta.value.replace(/\s+$/, "");
+          ta.value = (v ? v + "\n\n" : "") + IDEAS[i];
+          box.hidden = true;
+          b.hidden = false;
+          done();
+          ta.focus();
+          ta.setSelectionRange(ta.value.length, ta.value.length);
+        })
+      )
+    ),
+    b = btn("link", "Need an idea?", () => ((box.hidden = false), (b.hidden = true), show()));
+  return h("div", {}, b, box);
+}
+/* Read aloud by a voice that lives on this phone. A voice that would send the letter somewhere else is never used. */
+const voices = () => (window.speechSynthesis?.getVoices() || []).filter((v) => v.localService);
+window.speechSynthesis?.getVoices();
+function listen(g) {
+  if (!voices().length) return null;
+  const S = speechSynthesis,
+    hindi = /[\u0900-\u097f]/.test(g.message),
+    pick = (re) => voices().find((v) => re.test(v.lang)),
+    v = (hindi ? pick(/^hi/i) : pick(/^en.IN/i) || pick(/^en/i)) || voices()[0];
+  const b = btn("link", "Listen to it", () => {
+    if (S.speaking) return S.cancel();
+    const u = new SpeechSynthesisUtterance(g.message);
+    u.voice = v;
+    u.lang = v.lang;
+    u.rate = 0.94;
+    const off = () => (b.lastChild.textContent = "Listen to it");
+    u.onend = u.onerror = off;
+    audio.dip?.(Math.min(90, 3 + g.message.length / 13));
+    b.lastChild.textContent = "Stop reading";
+    S.cancel();
+    S.speak(u);
+  });
+  return b;
+}
+const heartBtn = (g) => {
+  const on = () => store.hearts(A.tree.slug).includes(g.id),
+    say = () => (on() ? "In your favourites" : "Add to favourites"),
+    b = btn("link", say(), () => {
+      store.heart(A.tree.slug, g.id);
+      b.lastChild.textContent = say();
+      b.setAttribute("aria-pressed", String(on()));
+      play("pick");
+      buzz(10);
+    });
+  b.setAttribute("aria-pressed", String(on()));
+  return b;
+};
 const WAX = `<svg viewBox="0 0 100 100"><path d="M50 3c9 0 11 6 19 8s15 0 20 8 1 13 4 21 6 12 3 20-9 8-13 15-2 14-10 18-13 0-21 3-13 5-21 1-7-10-14-14-14-2-17-11 2-12 0-20-6-13-2-21 11-7 17-13S20 7 29 6s13-3 21-3z" fill="#a81f1d"/><circle cx="50" cy="50" r="31" fill="#bd2a26"/><circle cx="50" cy="50" r="31" fill="none" stroke="#7d1412" stroke-width="2.5"/><path d="M50 26l5.5 10h-3.300l7 9h-3.700l8 11H53v9h-6v-9H36.500l8-11h-3.700l7-9h-3.300z" fill="#7d1412"/><path d="M25 32a31 31 0 0 1 30-13" stroke="#e8736a" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/></svg>`;
 export const wax = () => h("div", { cls: "wax", html: WAX });
 async function seal() {
@@ -801,13 +886,23 @@ export async function readLetter(g, fresh) {
             import("./cards.js").then((m) => m.recap(g.season || A.season));
           })
       ),
-      A.owner && !isSample() && ready && btn("link", "Report this letter", async () => {
-          await dismiss();
-          report(g);
-        })
+      h(
+        "div",
+        { cls: "quietly" },
+        A.owner && heartBtn(g),
+        listen(g),
+        A.owner &&
+          !isSample() &&
+          ready &&
+          btn("link", "Report this letter", async () => {
+            await dismiss();
+            report(g);
+          })
+      )
     )
   );
   const shut = () => {
+    window.speechSynthesis?.cancel();
     L.classList.remove("on");
     setTimeout(() => L.remove(), 420);
     S?.start();
@@ -932,6 +1027,30 @@ export async function giftList() {
     seen = open(s),
     S = sheet({ title: past() ? `Christmas ${s}` : "Under the tree", size: "full", body: [] }),
     box = Object.fromEntries(RIBBONS.map((r) => [r.id, r.dot]));
+  let find = "",
+    show = "all";
+  const listed = h("div", { cls: "list" });
+  const fits = (g) =>
+    (!find || whoFrom(g).toLowerCase().includes(find)) &&
+    (show === "all" || (show === "sealed" ? !g.is_opened : show === "opened" ? g.is_opened : store.hearts(A.tree.slug).includes(g.id)));
+  const refill = () => {
+    const L = A.tree.gifts.filter(fits);
+    listed.replaceChildren(...(L.length ? h("div", {}, L.map(row)).childNodes : [h("p", { cls: "soft", style: "padding:14px 0" }, show === "loved" && !find ? "No favourites yet. Open a letter and add it from there." : "No letter matches that.")]));
+  };
+  // A handful of gifts needs no sorting. A pile does.
+  const finder = () => {
+    const i = h("input", { cls: "in", type: "search", placeholder: "Find a name", "aria-label": "Find a name", autocapitalize: "none" });
+    i.value = find;
+    i.addEventListener("input", () => ((find = i.value.trim().toLowerCase()), refill()));
+    return h(
+      "div",
+      { cls: "sift" },
+      i,
+      A.owner &&
+        seen &&
+        chips([["all", "All"], ["sealed", "Sealed"], ["opened", "Opened"], ["loved", "Favourites"]].map(([id, name]) => ({ id, name })), show, (v) => ((show = v), refill()), true)
+    );
+  };
   const draw = () => {
     const L = A.tree.gifts,
       un = L.filter((g) => !g.is_opened).length;
@@ -957,12 +1076,13 @@ export async function giftList() {
             btn("alt", "The year, counted", () => import("./cards.js").then((m) => m.recap(s)), "star")
           )
         : "",
-      h(
-        "div",
-        { cls: "list" },
-        L.length
-          ? L.map(row)
-          : h(
+      L.length >= 6 ? finder() : "",
+      L.length
+        ? (refill(), listed)
+        : h(
+            "div",
+            { cls: "list" },
+            h(
               "div",
               { cls: "item" },
               h(

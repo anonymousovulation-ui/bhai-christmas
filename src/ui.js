@@ -33,6 +33,7 @@ const P = {
   key: '<circle cx="8" cy="15.5" r="4"/><path d="M11 12.500L20 3.500M16.5 7l3 3"/>',
   left: '<path d="M14.500 6l-6 6 6 6"/>',
   right: '<path d="M9.500 6l6 6-6 6"/>',
+  film: '<path d="M4 7h11v10H4zM15 11l5-3v8l-5-3z"/>',
   dots: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   undo: '<path d="M4 9h10a5.5 5.5 0 0 1 0 11H9M8 5L4 9l4 4"/>',
@@ -285,6 +286,7 @@ export function sheet({
         seal();
         document.body.classList.remove("has-half");
         onsize?.(0, 0);
+        document.dispatchEvent(new CustomEvent("panel"));
       }
       onclose?.();
       focusBack?.focus?.({ preventScroll: true });
@@ -302,6 +304,7 @@ export function sheet({
   const wide = innerWidth >= 900;
   if (half) onsize?.(wide ? 0 : el.offsetHeight, wide ? 440 : 0);
   else onsize?.(0, 0);
+  if (!half) document.dispatchEvent(new CustomEvent("panel"));
   if (size !== "half")
     setTimeout(() => {
       if (cur === S && !el.contains(document.activeElement)) el.focus({ preventScroll: true });

@@ -1,5 +1,5 @@
 // The sorting room: the private dashboard at /admin.
-import { $, h, btn, icon, icoBtn, toast, fail, busy, addIcons, onPop, dismiss, hasLayer } from "../ui.js";
+import { $, h, btn, icon, icoBtn, item, sheet, download, toast, fail, busy, addIcons, onPop, dismiss, hasLayer } from "../ui.js";
 import { store } from "../store.js";
 import { door, ask, rpc, enter, leave, agent, loadSite } from "./door.js";
 if (!AbortSignal.timeout)
@@ -55,6 +55,17 @@ export function sure(b, words, go) {
     b.classList.remove("hot");
     b.lastChild.textContent = b.dataset.was;
   }, 4000);
+}
+
+// A spreadsheet file. Anything that a spreadsheet could take for a formula is kept as plain words.
+export function csv(name, head, rows) {
+  const cell = (v) => {
+    let s = String(v ?? "");
+    if (typeof v !== "number" && /^[=+\-@\t\r]/.test(s)) s = "'" + s;
+    return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+  };
+  download(new Blob(["\ufeff" + [head, ...rows].map((r) => r.map(cell).join(",")).join("\r\n")], { type: "text/csv" }), name + ".csv");
+  toast("Saved to your downloads");
 }
 
 /* ---------- Getting in ---------- */
@@ -195,6 +206,53 @@ export const leaveRoom = async () => {
   leave();
   signIn();
 };
+/* ---------- Find anything: a tree, a letter, or a setting ---------- */
+const PLACES = [
+  ["Visits and numbers", "today"], ["Trees", "trees"], ["Reported letters", "trees", "reported"], ["Stamps", "stamps"], ["Sounds and music", "sounds"],
+  ["Notice", "more", "Notice"], ["Words on the site", "more", "Words"], ["Home tree", "more", "Home tree"], ["Rules and limits", "more", "Rules"], ["Go back to an earlier version", "more", "Go back to an earlier version"], ["How the site is doing", "more", "How the site is doing"],
+  ["People and access", "more", "People"], ["Backups", "more", "Backups"], ["What happened", "more", "What happened"], ["Change my password", "more", "Change my password"], ["Where I’m signed in", "more", "Where I’m signed in"]
+];
+export function finder() {
+  const i = input({ type: "search", placeholder: "A name, a link, a setting", "aria-label": "Find anything" }),
+    out = h("div", { cls: "list", role: "status" });
+  let run = 0,
+    t;
+  const go = async (tab, sub) => {
+    await dismiss();
+    if (tab !== "more" || !sub) return open(tab, sub);
+    await open("more");
+    [...page.querySelectorAll(".item")].find((b) => b.textContent.startsWith(sub))?.click();
+  };
+  const draw = async () => {
+    const q = i.value.trim(),
+      mine = ++run,
+      low = q.toLowerCase(),
+      P = PLACES.filter((p) => p[0].toLowerCase().includes(low) || (p[2] || "").toLowerCase().includes(low)).slice(0, q ? 5 : 16),
+      base = P.map((p) => item(p[0], null, p[1] === "more" ? "rule" : "today", () => go(p[1], p[2])));
+    out.replaceChildren(...base);
+    if (q.length < 2) return;
+    const ask1 = (k, a) => ask(k, { q: q.replace(/[%_\\]/g, " "), skip: 0, ...a }).then((r) => r.rows.slice(0, 5), () => []),
+      [T, L] = await Promise.all([ask1("trees", { sort: "new" }), ask1("letters", { show: "all" })]);
+    if (mine !== run) return;
+    const m = await import("./trees.js");
+    out.replaceChildren(
+      ...base,
+      ...T.map((x) => item(x.name, `/t/${x.slug}, ${x.letters} ${x.letters === 1 ? "letter" : "letters"}`, "tree", () => m.treeSheet(x.id))),
+      ...L.map((g) => item(`${g.from} to ${g.to}`, when(g.at), "gift", () => (can("owner") ? m.letterSheet(g.id, L.map((y) => y.id)) : m.treeSheet(g.tree))))
+    );
+    if (!out.children.length) out.append(h("p", { cls: "soft" }, "Nothing matches that."));
+  };
+  i.addEventListener("input", () => (clearTimeout(t), (t = setTimeout(draw, 220))));
+  sheet({ title: "Find", size: "full", body: [i, out] });
+  draw();
+  setTimeout(() => i.focus(), 350);
+}
+addEventListener("keydown", (e) => {
+  if (e.key === "/" && door.me && !hasLayer() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) {
+    e.preventDefault();
+    finder();
+  }
+});
 async function begin() {
   door.me = await ask("me");
   await loadSite();
@@ -205,6 +263,7 @@ async function begin() {
       { cls: "head" },
       h("a", { cls: "mark", href: "/", "aria-label": "Open the site" }, "BHAI"),
       h("span", { cls: "place" }, "Sorting room"),
+      icoBtn("Find anything", "search", finder),
       h("a", { cls: "mini", href: "/", target: "_blank", rel: "noopener" }, "Open the site")
     ),
     nav,
