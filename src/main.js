@@ -239,7 +239,7 @@ A.dock = () => {
         { cls: "say" },
         say(
           "say",
-          "Friends leave sealed letters under it. Nobody can open one before midnight on Christmas, and every year’s letters are kept."
+          "Friends leave sealed letters under it. They open at midnight on Christmas, and every year’s letters are kept."
         )
       ),
       h(

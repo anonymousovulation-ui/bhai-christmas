@@ -35,16 +35,23 @@ const stored = await q("select token_hash from private.admin_sessions"); ok("tok
 // roles
 const mk = async (role) => { const code = (await act(T, "invite", { name: role, role })).data.code; return (await rpc("admin_claim", { p_code: code, p_handle: role + "1", p_pass: "correct horse 9" })).data.token; };
 const E = await mk("editor"), V = await mk("viewer");
-const OWN = ["people", "invite", "reinvite", "person", "log", "backups", "backup_now", "backup_restore", "tree_code"], EDIT = ["save", "history", "upload", "files", "file_drop", "tree_hide", "gift_remove", "reports", "report_done", "sender_block"];
+const OWN = ["people", "invite", "reinvite", "person", "log", "backups", "backup_now", "backup_restore", "tree_code", "letter"], EDIT = ["save", "history", "upload", "files", "file_drop", "tree_hide", "gift_remove", "reports", "report_done", "sender_block"];
 let bad = []; for (const d of OWN) for (const t of [E, V]) if ((await act(t, d)).status !== 403) bad.push(d); for (const d of EDIT) if ((await act(V, d)).status !== 403) bad.push(d);
 ok("viewers can't change, editors can't reach people or backups", !bad.length, bad);
 ok("viewer can look", (await act(V, "overview", { days: 7 })).data.totals.trees === 1);
 
 // letters stay private
 const id = (await act(T, "trees", {})).data.rows[0].id;
-const dump = JSON.stringify([(await act(T, "tree", { id })).data, (await act(T, "letters", {})).data, (await act(T, "trees", { q: "rah" })).data, (await act(T, "overview", {})).data, (await act(T, "backups")).data, (await act(T, "log")).data]);
-ok("no screen carries a letter's words", !/SECRET/.test(dump));
-ok("no screen carries keys or hashes", !/hash|BHAI-|\$2a|fingerprint|phone-a/.test(dump));
+const screens = async (t) => JSON.stringify([(await act(t, "tree", { id })).data, (await act(t, "letters", {})).data, (await act(t, "letters", { q: "secret" })).data, (await act(t, "trees", { q: "rah" })).data, (await act(t, "overview", {})).data, (await act(t, "backups")).data, (await act(t, "log")).data]);
+for (const [n, t] of [["editor", E], ["viewer", V]]) ok(`an ${n}'s screens carry no letter's words`, !/SECRET/.test(await screens(t)));
+ok("nor can they find a letter by its words", (await act(E, "letters", { q: "secret" })).data.total === 0);
+const all = (await act(T, "letters", {})).data.rows, one = (await act(T, "letter", { id: all[0].id })).data;
+ok("an owner sees how letters start", all.every((x) => /^SECRET/.test(x.start)));
+ok("an owner can read a sealed letter in full", one.message === "SECRET words from Bilal" && one.opened === false && one.to === "Rahul", one);
+ok("and find one by its words", (await act(T, "letters", { q: "from asha" })).data.total === 1);
+ok("reading it leaves it sealed for its owner", (await q("select count(*)::int n from public.gifts where is_opened"))[0].n === 0);
+await act(T, "letter", { id: all[1].id }); ok("reading is written down once an hour for each tree", (await act(T, "log")).data.filter((l) => l.did === "Read letters under a tree").length === 1);
+ok("no screen carries keys or hashes", !/hash|BHAI-|\$2a|fingerprint|phone-a/.test((await screens(T)) + JSON.stringify(one)));
 ok("letters are listed with their facts", (await act(T, "letters", { q: "asha" })).data.rows[0].words === 4);
 await throws("a sealed letter can't be reported to get it read", rpc("report_gift", { p_slug: "rahul", p_owner_code: tree.owner_code, p_gift_id: (await q("select id from public.gifts limit 1"))[0].id }), /Open the letter/);
 

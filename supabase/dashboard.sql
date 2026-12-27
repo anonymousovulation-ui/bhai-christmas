@@ -271,7 +271,7 @@ begin
   return '{}'::jsonb;
 end $$;
 
--- An owner asks for help with a letter. Only then can the site's team read that one letter.
+-- A tree's owner asks for help with a letter. This is what lets editors read it.
 create function public.report_gift(p_slug text, p_owner_code text, p_gift_id uuid, p_reason text default '')
 returns jsonb language plpgsql security definer set search_path = public, private, pg_temp as $$
 declare o record;
@@ -443,7 +443,7 @@ returns jsonb language sql stable set search_path = public, private, pg_temp as 
       created_at desc limit 40 offset greatest(0, coalesce(p_skip, 0))) y)));
 $$;
 
--- Everything about a tree, and about each letter except its words.
+-- Everything about a tree and its letters. What a letter says comes from admin('letter'), for owners only.
 create function private.admin_tree(p_id uuid)
 returns jsonb language sql stable set search_path = public, private, pg_temp as $$
   select jsonb_build_object(
@@ -464,15 +464,18 @@ returns jsonb language sql stable set search_path = public, private, pg_temp as 
   from public.trees t where t.id = p_id;
 $$;
 
-create function private.admin_letters(p_q text, p_show text, p_skip int)
+-- p_words is true only for owners: it adds the first lines, and searches inside the letters too.
+create function private.admin_letters(p_q text, p_show text, p_skip int, p_words boolean default false)
 returns jsonb language sql stable set search_path = public, private, pg_temp as $$
   with x as (
     select g.id, case when g.is_anonymous then 'Anonymous' else g.sender_name end as "from", t.id as tree, t.slug, t.display_name as "to",
       g.created_at as at, g.season, private.word_count(g.message) as words, g.is_opened as opened, g.reply is not null as replied, g.sticker_id as stamp,
-      g.box_style as box, g.ribbon_color as ribbon, g.deleted_at = 'infinity' as gone
+      g.box_style as box, g.ribbon_color as ribbon, g.deleted_at = 'infinity' as gone,
+      case when p_words then left(regexp_replace(g.message, '\s+', ' ', 'g'), 160) end as start
     from public.gifts g join public.trees t on t.id = g.tree_id
     where (coalesce(p_q, '') = '' or t.display_name ilike '%' || p_q || '%' or t.slug ilike '%' || p_q || '%'
-        or (not g.is_anonymous and g.sender_name ilike '%' || p_q || '%'))
+        or (not g.is_anonymous and g.sender_name ilike '%' || p_q || '%')
+        or (p_words and g.message ilike '%' || p_q || '%'))
       and case p_show when 'sealed' then not g.is_opened and g.deleted_at is null when 'opened' then g.is_opened and g.deleted_at is null
         when 'later' then g.season > private.season_of(now()) and g.deleted_at is null when 'gone' then g.deleted_at = 'infinity' else g.deleted_at is null end
   )
@@ -498,7 +501,7 @@ begin
   need := case
     when p_do in ('me', 'overview', 'trees', 'tree', 'letters', 'site', 'logout', 'password', 'sessions', 'sessions_end', 'health', 'stamp_use') then 1
     when p_do in ('save', 'history', 'upload', 'files', 'file_drop', 'tree_hide', 'gift_remove', 'reports', 'report_done', 'sender_block') then 2
-    when p_do in ('people', 'invite', 'reinvite', 'person', 'log', 'backups', 'backup_now', 'backup_restore', 'tree_code') then 3
+    when p_do in ('people', 'invite', 'reinvite', 'person', 'log', 'backups', 'backup_now', 'backup_restore', 'tree_code', 'letter') then 3
   end;
   if need is null then return private.refuse('400', 'unknown', 'The dashboard asked for something this database doesn’t know. Run dashboard.sql again.'); end if;
   if rank < need then return private.refuse('403', 'not_allowed', 'Your role can’t do that. Ask an owner.'); end if;
@@ -509,7 +512,20 @@ begin
       'reports', (select count(*) from private.reports where done_at is null));
   when 'overview' then return private.admin_overview(coalesce((a ->> 'days')::int, 30));
   when 'trees' then return private.admin_trees(left(a ->> 'q', 40), a ->> 'sort', (a ->> 'skip')::int);
-  when 'letters' then return private.admin_letters(left(a ->> 'q', 40), a ->> 'show', (a ->> 'skip')::int);
+  when 'letters' then return private.admin_letters(left(a ->> 'q', 40), a ->> 'show', (a ->> 'skip')::int, me.role = 'owner');
+  when 'letter' then
+    -- Owners can read any letter. The site says so where letters are written. Reading one here never marks it as opened.
+    select * into g from public.gifts where id = (a ->> 'id')::uuid;
+    if not found then raise exception 'That letter is no longer there.'; end if;
+    select * into t from public.trees where id = g.tree_id;
+    if not exists (select 1 from private.admin_log where who = me.name and did = 'Read letters under a tree' and detail = t.slug and at > now() - interval '1 hour') then
+      perform private.note(me.name, 'Read letters under a tree', t.slug);
+    end if;
+    return jsonb_build_object('id', g.id, 'message', g.message, 'reply', g.reply, 'from', case when g.is_anonymous then 'Anonymous' else g.sender_name end,
+      'tree', t.id, 'slug', t.slug, 'to', t.display_name, 'at', g.created_at, 'season', g.season, 'words', private.word_count(g.message),
+      'opened', g.is_opened, 'opened_at', g.opened_at, 'stamp', g.sticker_id, 'paper', g.paper,
+      'gone', case when g.deleted_at = 'infinity' then 'team' when g.deleted_at is not null then 'owner' end,
+      'can_block', g.client_fingerprint is not null, 'blocked', exists (select 1 from private.blocked where fp = g.client_fingerprint));
   when 'tree' then
     r := private.admin_tree((a ->> 'id')::uuid);
     if r is null then raise exception 'That tree is no longer there.'; end if;
@@ -540,7 +556,7 @@ begin
     perform private.note(me.name, case when (a ->> 'on')::boolean then 'Blocked a phone from sending letters' else 'Unblocked a phone' end);
     return '{"ok":true}'::jsonb;
   when 'reports' then
-    -- The only place a letter's words can be read, because its owner asked for it to be looked at.
+    -- A letter its owner asked to have looked at. Editors can read these, and no others.
     return private.counts((select jsonb_agg(jsonb_build_object('id', p.id, 'at', p.at, 'reason', p.reason, 'done_at', p.done_at, 'done_by', p.done_by,
         'gift', q.id, 'message', q.message, 'from', case when q.is_anonymous then 'Anonymous' else q.sender_name end, 'gone', q.deleted_at is not null,
         'tree', w.id, 'slug', w.slug, 'to', w.display_name, 'sent', q.created_at,

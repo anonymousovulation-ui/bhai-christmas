@@ -2128,3 +2128,9 @@ input[type="range"]::-moz-range-thumb {
 body:has(.letter.on) #ui .dock {
   opacity: 0;
 }
+
+.fine {
+  font-size: 14px;
+  line-height: 1.35;
+  color: var(--ink2);
+}

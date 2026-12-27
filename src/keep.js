@@ -425,7 +425,7 @@ const pitch = () =>
     ? "Have a look at this Christmas tree that keeps your friends’ letters"
     : say("pitch", "") && A.owner
       ? say("pitch")
-      : `Leave a letter under ${A.owner ? "my" : possessive(A.tree.display_name)} Christmas tree. Nobody can open it before midnight on 25 December.`;
+      : `Leave a letter under ${A.owner ? "my" : possessive(A.tree.display_name)} Christmas tree. It stays sealed until midnight on 25 December.`;
 export function share() {
   const u = isSample() ? location.origin : linkOf(A.tree.slug);
   sheet({
@@ -570,7 +570,7 @@ export async function sent() {
                           await api.takeBack(g.receipt);
                           store.dropReceipt(g.receipt);
                           store.countGift(g.slug, seasonOf(now()), -1);
-                          toast("Taken back. Nobody read it.");
+                          toast("Taken back. They won’t see it.");
                           sent();
                         } catch (x) {
                           fail(x);
@@ -896,7 +896,7 @@ export function menu() {
         { cls: "soft" },
         say("credit", "Made with love by Vineet Suthar") + ", for friends who say it once a year and mean it all year."
       ),
-      h("p", { cls: "soft" }, "Visits are counted so we know the site is healthy, without names or addresses.")
+      h("p", { cls: "soft" }, "BHAI’s owner can read letters, to deal with threats or someone in danger. Visits are counted without names or addresses.")
     ]
   });
 }

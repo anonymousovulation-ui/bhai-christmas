@@ -33,6 +33,8 @@ export default async function (page, { sub, alive }) {
         if (mine !== run || !alive()) return;
         if (!on) box.replaceChildren();
         box.append(...r.rows.map(row));
+        if (!on) me.ids.length = 0;
+        me.ids.push(...r.rows.map((x) => x.id));
         skip += r.rows.length;
         count.textContent = r.total ? `${num(r.total)} found` : "";
         if (!r.total) box.replaceChildren(h("p", { cls: "soft" }, empty));
@@ -41,7 +43,8 @@ export default async function (page, { sub, alive }) {
         if (mine === run && alive()) box.replaceChildren(sorry(e, () => load()));
       }
     };
-    return { load, els: [count, box, more] };
+    const me = { load, ids: [], els: [count, box, more] };
+    return me;
   };
   const finder = (label, on) => {
     let t;
@@ -93,15 +96,15 @@ export default async function (page, { sub, alive }) {
       (g) =>
         h(
           "button",
-          { type: "button", cls: "line", onclick: () => treeSheet(g.tree, () => L.load()) },
+          { type: "button", cls: "line tall", "data-id": g.id, onclick: () => (can("owner") ? letterSheet(g.id, L.ids, () => L.load()) : treeSheet(g.tree, () => L.load())) },
           h("span", { cls: "lart" }, byId.has(g.stamp) ? perforated(byId.get(g.stamp)) : icon("gift")),
-          h("span", { cls: "lt" }, h("b", {}, `${g.from} to ${g.to}`), h("small", {}, `${when(g.at)}`), h("small", {}, plural(g.words, "word"))),
+          h("span", { cls: "lt" }, h("b", {}, `${g.from} to ${g.to}`), g.start && h("span", { cls: "start", dir: "auto" }, g.start), h("small", {}, `${when(g.at)}, ${plural(g.words, "word")}`)),
           h("span", { cls: "rt" }, chip(g.gone ? "Removed" : g.opened ? "Opened" : "Sealed", g.gone ? "red" : g.opened ? "ok" : ""), g.replied && h("small", {}, "Replied"), h("small", {}, `Christmas ${g.season}`))
         ),
       "No letters here."
     );
     body.replaceChildren(
-      finder("Search by sender, tree or link", (v) => ((q = v), L.load())),
+      finder(can("owner") ? "Search names, or words in letters" : "Search by sender, tree or link", (v) => ((q = v), L.load())),
       chips(
         [
           ["all", "All"],
@@ -114,7 +117,7 @@ export default async function (page, { sub, alive }) {
         (v) => ((show = v), L.load()),
         true
       ),
-      h("p", { cls: "soft" }, "What a letter says stays between the two of them. The site promises that to everyone who writes one. You can read one only when the tree’s owner reports it."),
+      h("p", { cls: "soft" }, can("owner") ? "Tap a letter to read it. Reading it here doesn’t open it for the person it’s for." : "Only owners of the dashboard can read letters. You can read the ones a tree’s owner reports."),
       ...L.els
     );
     L.load();
@@ -240,10 +243,70 @@ export async function treeSheet(id, changed) {
       { cls: "line" },
       h("span", { cls: "lart" }, byId.has(g.stamp) ? perforated(byId.get(g.stamp)) : icon("gift")),
       h("span", { cls: "lt" }, h("b", {}, g.from), h("small", {}, when(g.at)), h("small", {}, `${plural(g.words, "word")}, Christmas ${g.season}${g.replied ? ", replied" : ""}`)),
+      can("owner") && btn("mini", "Read", () => letterSheet(g.id, T.letters.map((x) => x.id), () => ((S.dirty = true), load()), () => treeSheet(id, changed))),
       h("span", { cls: "rt" }, chip(g.gone === "team" ? "Removed" : g.gone ? "Owner deleted" : g.opened ? "Opened" : "Sealed", g.gone ? "red" : g.opened ? "ok" : ""), can("editor") && g.gone !== "owner" && rm)
     );
   };
   load();
+}
+// One letter, in full, with the next and the one before it a tap away.
+export async function letterSheet(id, ids, changed, back) {
+  let G,
+    dirty = false;
+  const S = sheet({ title: "Letter", size: "full", back, body: waiting(), onclose: () => dirty && changed?.() });
+  const load = async (to) => {
+    id = to;
+    S.body.replaceChildren(waiting());
+    try {
+      const got = await ask("letter", { id });
+      if (id !== to || !S.el.isConnected) return;
+      G = got;
+      draw();
+    } catch (e) {
+      S.body.replaceChildren(sorry(e, () => load(to)));
+    }
+  };
+  const act = (d, a, said) => async () => {
+    await ask(d, { id, ...a });
+    dirty = true;
+    toast(said);
+    G = await ask("letter", { id });
+    draw();
+  };
+  function draw() {
+    S.head.querySelector("h2").textContent = `${G.from} to ${G.to}`;
+    const i = ids.indexOf(id),
+      step = (k, name) => {
+        const b = btn("alt", name, () => load(ids[i + k]));
+        b.disabled = i < 0 || !ids[i + k];
+        return b;
+      },
+      kill = btn("mini", G.gone === "team" ? "Bring it back" : "Remove it", () =>
+        G.gone === "team" ? act("gift_remove", { on: false }, "It’s back under the tree")().catch(fail) : sure(kill, "Tap again to remove", act("gift_remove", { on: true }, "Removed. You can bring it back any time."))
+      ),
+      block = btn("mini", G.blocked ? "Unblock this phone" : "Block this phone", () =>
+        G.blocked ? act("sender_block", { on: false }, "Unblocked")().catch(fail) : sure(block, "Tap again to block", act("sender_block", { on: true }, "That phone can’t send letters any more"))
+      );
+    S.body.replaceChildren(
+      ...[
+        h("p", { cls: "soft" }, `Sent ${when(G.at)}, for Christmas ${G.season}. ${plural(G.words, "word")}. ${G.gone === "team" ? "Removed by you." : G.gone ? "Deleted by the tree’s owner." : G.opened ? `Opened ${when(G.opened_at)}.` : `${G.to} hasn’t opened it yet.`}`),
+        h("blockquote", { cls: "whole", dir: "auto" }, G.message),
+        G.reply && h("h3", {}, `${G.to} wrote back`),
+        G.reply && h("blockquote", { cls: "whole", dir: "auto" }, G.reply),
+        ids.length > 1 && h("div", { cls: "row", style: "margin:0" }, step(-1, "Previous"), step(1, "Next")),
+        h("div", { cls: "acts" }, G.gone !== "owner" && kill, G.can_block && block, btn("mini", "Copy the words", () => copy(G.message, "Copied")), btn("mini", "Open the tree", () => treeSheet(G.tree))),
+        h(
+          "details",
+          { cls: "asrows" },
+          h("summary", {}, "If a letter worries you"),
+          h("p", {}, "Someone may hurt themselves: get a person who knows them to them now, and don’t leave it to a message. ", h("a", { href: "tel:14416" }, "Tele-MANAS, 14416"), " is free, day and night. In immediate danger, call ", h("a", { href: "tel:112" }, "112"), "."),
+          h("p", {}, "Blackmail or threats: take a screenshot before you remove anything. Report it at ", h("a", { href: "https://cybercrime.gov.in", target: "_blank", rel: "noopener" }, "cybercrime.gov.in"), " or call ", h("a", { href: "tel:1930" }, "1930"), ".")
+        )
+      ].filter(Boolean)
+    );
+    S.body.scrollTop = 0;
+  }
+  load(id);
 }
 function newKey(T, code) {
   sheet({

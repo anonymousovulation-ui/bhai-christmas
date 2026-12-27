@@ -412,6 +412,7 @@ function letterStep() {
           keep();
         }),
         more,
+        !isSample() && h("p", { cls: "fine" }, "BHAI’s owner can read letters, to deal with threats or someone in danger."),
         go
       )
     )
@@ -558,7 +559,7 @@ async function post(x, y, p) {
             {},
             late
               ? `${n} can open it right away.`
-              : `Nobody can read it before midnight on 25 December ${g.season}. Not even us.`
+              : `It stays sealed for ${n} until midnight on 25 December ${g.season}.`
           ),
           h(
             "p",
@@ -834,7 +835,7 @@ function report(g) {
   sheet({
     title: "Report this letter",
     body: [
-      h("p", {}, "The people who run BHAI will be able to read this one letter, and can block the phone it came from. They still can’t read any of your others."),
+      h("p", {}, "The people who run BHAI will look at this letter. They can remove it, and block the phone it came from."),
       t,
       go
     ]

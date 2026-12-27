@@ -47,7 +47,7 @@ export default async function handler(req, res) {
       desc = esc(
         live
           ? `Leave ${n} a letter under the tree.`
-          : `Leave a letter under ${n}’s tree. Nobody can open it before midnight on 25 December.`
+          : `Leave a letter under ${n}’s tree. It stays sealed until midnight on 25 December.`
       );
     html = html
       .replace(/<title>[^<]*<\/title>/, () => `<title>${title}</title>`)

@@ -86,9 +86,9 @@ const again = () => open("more");
 function wordsSheet() {
   const v = part("text"),
     t = line(v.title, 60, "A tree that remembers"),
-    s = ta(v.say, 220, "Friends leave sealed letters under it. Nobody can open one before midnight on Christmas, and every year’s letters are kept."),
+    s = ta(v.say, 220, "Friends leave sealed letters under it. They open at midnight on Christmas, and every year’s letters are kept."),
     c = line(v.credit, 60, "Made with love by Vineet Suthar"),
-    p = ta(v.pitch, 240, "Leave a letter under my Christmas tree. Nobody can open it before midnight on 25 December.");
+    p = ta(v.pitch, 240, "Leave a letter under my Christmas tree. It stays sealed until midnight on 25 December.");
   sheet({
     title: "Words",
     size: "full",
@@ -278,7 +278,7 @@ async function healthSheet() {
 const ROLE = {
   viewer: ["Viewer", "Sees the numbers, trees and letters list. Can’t change anything."],
   editor: ["Editor", "Also changes stamps, sounds and words, and deals with reported letters."],
-  owner: ["Owner", "Everything, including people, backups and new keys for trees."]
+  owner: ["Owner", "Everything, including reading letters, people, backups and new keys for trees."]
 };
 async function peopleSheet() {
   const S = sheet({ title: "People", size: "full", body: waiting() });
