@@ -541,7 +541,7 @@ export async function sent() {
                     "small",
                     {},
                     g.is_opened
-                      ? `Opened ${g.opened_at ? fmt(g.opened_at) : ""}`
+                      ? g.opened_at ? `Opened ${fmt(g.opened_at)}` : "Opened"
                       : open(g.season)
                         ? "Under the tree, not opened yet"
                         : `Sealed until 25 December ${g.season}`

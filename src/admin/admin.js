@@ -25,7 +25,7 @@ addIcons({
 });
 export const can = (r) => ({ viewer: 1, editor: 2, owner: 3 })[door.me?.role] >= { viewer: 1, editor: 2, owner: 3 }[r];
 export const day = (d, o = { day: "numeric", month: "short" }) =>
-  new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...o }).format(new Date(d));
+  d ? new Intl.DateTimeFormat("en-IN", { timeZone: "Asia/Kolkata", ...o }).format(new Date(d)) : "date not recorded"; // an empty date would read as 1970
 export const when = (d) => day(d, { day: "numeric", month: "short", year: "numeric", hour: "numeric", minute: "2-digit" });
 export const ago = (d) => {
   if (!d) return "never";

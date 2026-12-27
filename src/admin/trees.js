@@ -300,7 +300,7 @@ export async function letterSheet(id, ids, changed, back) {
       );
     S.body.replaceChildren(
       ...[
-        h("p", { cls: "soft" }, `Sent ${when(G.at)}, for Christmas ${G.season}. ${plural(G.words, "word")}. ${G.gone === "team" ? "Removed by you." : G.gone ? "Deleted by the tree’s owner." : G.opened ? `Opened ${when(G.opened_at)}.` : `${G.to} hasn’t opened it yet.`}`),
+        h("p", { cls: "soft" }, `Sent ${when(G.at)}, for Christmas ${G.season}. ${plural(G.words, "word")}. ${G.gone === "team" ? "Removed by you." : G.gone ? "Deleted by the tree’s owner." : G.opened ? G.opened_at ? `Opened ${when(G.opened_at)}.` : "Opened. The site didn’t record the time back then." : `${G.to} hasn’t opened it yet.`}`),
         h("blockquote", { cls: "whole", dir: "auto" }, G.message),
         G.reply && h("h3", {}, `${G.to} wrote back`),
         G.reply && h("blockquote", { cls: "whole", dir: "auto" }, G.reply),
