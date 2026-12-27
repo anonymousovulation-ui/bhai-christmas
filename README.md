@@ -65,7 +65,7 @@ npm run bundle    # rebuild public/ after changing src/
 
 - Meme stamps are the pictures in `public/s/`, and their names are in `src/memes.json`. To add one, save a `.webp` there (about 300 pixels on its longest side), add a line to `memes.json` with its `w` and `h`, and run `npm run bundle`.
 - A stamp marked `"adult": true` stays covered everywhere until the person says they are 18.
-- `public/m/` holds the sound files: `balle-balle.m4a` (the song), `santa-reindeer.m4a` (Santa's story), and the site's own tunes. The tunes are written in `src/audio.js`. After changing one, run `node dev/tunes.mjs`.
+- `public/m/` holds the sound files: `balle.m4a` (the song, cut to start on its first beat), `santa-reindeer.m4a` (Santa's story), and the site's own tunes. The tunes are written in `src/audio.js`. After changing one, run `node dev/tunes.mjs`.
 
 ## The sorting room (dashboard)
 
@@ -79,6 +79,11 @@ Until that file has been run, the site works as normal and `/admin` says it isn'
 - Visits are counted with a fingerprint that changes every day. No names or addresses are stored.
 - The settings reach visitors through `/api/site`. Added stamps and songs are kept in Supabase storage and served from `/u/`.
 - If you re-run `upgrade_2027.sql`, run `dashboard.sql` again after it.
+
+## Moods and lights
+
+- Moods are in `src/data.js` (`THEMES`, and what each one puts on the tree in `LOOK`) and their sky, light and fog in `src/gl/moods.js`. The database only knows the first three. A newer mood is saved in the tree's `config.mood`, beside its `base` in the `theme` column, so nothing there needs changing to add one.
+- LED strips are in `src/gl/strips.js`: up to six on a tree, each with a path, a kind of bulb, one to four colours and a movement. `node dev/lights.mjs` tests them, the music and the moods. `node dev/thumbs.mjs new` draws picker pictures that are missing.
 
 Tests: `npm test` checks the database rules. `node dev/room.mjs` walks through the dashboard, `node dev/extras.mjs` the newer
 features, and `NO_DASH=1 node dev/before.mjs` the site on a database without the dashboard.

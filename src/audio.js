@@ -9,7 +9,10 @@ let live, master, tune, duck; // what you actually hear
 const S = {
   on: store.get("bhai_sound", "1") === "1",
   vol: +store.get("bhai_vol", "0.7"),
-  track: store.get("bhai_track", ""),
+  track: "",
+  // The mix: the site's first song once, then the tunes, one after another.
+  mix: true,
+  first: "",
   playing: false,
   timer: 0,
   run: 0
@@ -462,9 +465,11 @@ const TRACKS = {
 const FX = {}; // sounds changed in the dashboard
 const LEVEL = {}; // loudness of the built-in tunes
 const FILES = {
-  balle: { name: "Balle Balle Yeshu, Deepak Johnson", src: "/m/balle-balle.m4a", gain: 0.66 }
+  balle: { name: "Balle Balle Yeshu, Deepak Johnson", src: "/m/balle.m4a", gain: 0.66 }
 };
 const CLIPS = { santa: { src: "/m/santa-reindeer.m4a", gain: 0.95 } };
+const tapes = {};
+const FIRST = "balle";
 const SONGS = { ...FILES },
   SANTA = CLIPS.santa;
 export const tracks = [];
@@ -496,7 +501,8 @@ export function applySounds({ songs = {}, added = [], santa = {}, fx = {}, first
   if (!list.length) list.push({ id: "silent", name: TRACKS.silent.name });
   tracks.splice(0, tracks.length, ...list);
   const has = (id) => list.some((t) => t.id === id);
-  if (!has(S.track)) S.track = has(first) ? first : list[0].id;
+  S.first = has(first) ? first : has(FIRST) ? FIRST : list[0].id;
+  if (!has(S.track) || (S.mix && !S.playing && !tapes[S.track])) S.track = S.first;
   if (santa?.off) delete CLIPS.santa;
   else CLIPS.santa = { src: own(santa?.file) || SANTA.src, gain: SANTA.gain * between(santa?.level, 0, 2.5, 1) };
   for (const k of Object.keys(FX)) delete FX[k];
@@ -504,7 +510,6 @@ export function applySounds({ songs = {}, added = [], santa = {}, fx = {}, first
     if (sfx[k] && o) FX[k] = { off: !!o.off, gain: between(o.level, 0, 3, 1), src: own(o.file) };
   shelf.clear();
 }
-const tapes = {};
 function tape(id, f, to) {
   // One reusable player per recording. It decodes on its own, away from the 3D scene.
   if (tapes[id]) return tapes[id];
@@ -515,9 +520,13 @@ function tape(id, f, to) {
   if (f.from || f.to)
     // Only the chosen part plays, round and round.
     el.addEventListener("timeupdate", () => {
-      if (f.to > f.from + 1 && el.currentTime >= f.to) el.currentTime = f.from;
+      if (f.to > f.from + 1 && el.currentTime >= f.to) {
+        if (S.mix && wanted(el)) return next();
+        el.currentTime = f.from;
+      }
       else if (el.currentTime < f.from - 0.5) el.currentTime = f.from;
     });
+  el.addEventListener("ended", () => S.mix && wanted(el) && next());
   el.setAttribute("playsinline", "");
   const g = live.createGain();
   g.gain.value = f.gain;
@@ -578,7 +587,9 @@ function beats(rec, t0) {
   // tell the ornaments which note comes next
   let i = 0,
     lap = 0;
+  const laps = Math.max(1, Math.round(75 / rec.sec)); // a tune gets a bit over a minute before the next one
   const go = () => {
+    if (S.mix && tracks.length > 1 && live.currentTime > t0 + laps * rec.sec - 0.2) return next();
     const till = live.currentTime + 0.45;
     for (;;) {
       const at = t0 + lap * rec.sec + rec.beats[i][0];
@@ -631,6 +642,13 @@ function silence(sec = 0.35) {
 }
 // Stopped and started again within a moment: don't let the old goodbye pause the new hello.
 const wanted = (el) => S.playing && tapes[S.track]?.el === el;
+function next() {
+  const L = tracks.map((t) => t.id).filter((id) => id !== S.first);
+  if (tapes[S.track]) tapes[S.track].el.currentTime = 0;
+  S.track = L.length ? L[(L.indexOf(S.track) + 1) % L.length] : S.first;
+  if (S.playing) begin();
+  audio.onturn?.();
+}
 async function begin() {
   if (!start()) return;
   silence(0.25);
@@ -638,13 +656,18 @@ async function begin() {
     F = FILES[S.track];
   if (F) {
     const { el, g } = tape(S.track, F, duck);
-    el.loop = true;
+    el.loop = !S.mix;
     g.gain.cancelScheduledValues(live.currentTime);
     g.gain.setValueAtTime(F.gain, live.currentTime);
     try {
       await el.play();
     } catch (e) {
       if (run === S.run && e.name !== "AbortError") {
+        // In the mix, a song that won't load is skipped. The tunes are small and come from this site.
+        if (S.mix && e.name !== "NotAllowedError" && TRACKS.silent) {
+          S.track = tracks.find((t) => TRACKS[t.id])?.id || "silent";
+          return begin();
+        }
         S.playing = false;
         audio.onfail?.(e.name === "NotAllowedError" ? "touch" : "net");
       }
@@ -695,11 +718,35 @@ export const audio = {
     store.set("bhai_vol", v);
     if (live) master.gain.setTargetAtTime(v, live.currentTime, 0.03);
   },
+  get mix() {
+    return S.mix;
+  },
+  // Picking a tune plays it round and round, for this visit. "mix" goes back to all of them.
   setTrack(id) {
-    if (id === S.track && S.playing) return;
-    S.track = id;
-    store.set("bhai_track", id);
+    if (id === (S.mix ? "mix" : S.track) && S.playing) return;
+    S.mix = id === "mix";
+    S.track = S.mix ? S.first : id;
     if (S.playing) begin();
+  },
+  // Plays this one now, and carries on with the mix after it.
+  jump(id) {
+    S.track = id;
+    this.play();
+  },
+  // Music starts by itself, unless it was switched off here before. Browsers only allow
+  // sound after a touch, so this is also called on the first one.
+  get welcome() {
+    return S.on && !S.playing && store.get("bhai_music", "1") !== "0";
+  },
+  choose(v) {
+    store.set("bhai_music", v ? "1" : "0");
+    v ? this.play() : this.stop();
+  },
+  // The music steps back for a moment, then returns.
+  dip(sec) {
+    if (!live) return;
+    duck.gain.setTargetAtTime(0.1, live.currentTime, 0.2);
+    duck.gain.setTargetAtTime(1, live.currentTime + sec, 0.8);
   },
   play() {
     S.on = true;

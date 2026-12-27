@@ -1,7 +1,7 @@
 // Dressing the tree: every change shows on it straight away and saves itself.
 import { A, api, through, paint, play, buzz, mood } from "./app.js";
 import * as D from "./data.js";
-import { $, h, btn, icoBtn, sheet, dismiss, toast, fail, pickRow, chips, lab } from "./ui.js";
+import { $, h, btn, icon, icoBtn, sheet, dismiss, toast, fail, pickRow, chips, lab } from "./ui.js";
 import { stampGrid } from "./gift.js";
 import { byId } from "./stamps.js";
 let tab = "look",
@@ -75,6 +75,7 @@ export function studio(open) {
     { cls: "tabs", role: "tablist" },
     [
       ["look", "Look"],
+      ["lights", "Lights"],
       ["hang", "Hang"],
       ["stamps", "Stamps"],
       ["words", "Words"]
@@ -107,7 +108,7 @@ export function studio(open) {
       icoBtn("Undo", "undo", back),
       icoBtn("Surprise me", "shuffle", surprise)
     ],
-    body: { look, hang, stamps, words }[tab]()
+    body: { look, lights, hang, stamps, words }[tab]()
   });
 }
 function back() {
@@ -133,7 +134,12 @@ function surprise() {
     topper: r(D.TOPPERS),
     garland: r(D.GARLANDS),
     lightColor: r(D.LIGHTS),
-    snowMode: r(D.WEATHER)
+    lightPattern: r(D.PATTERNS.filter((p) => p.id !== "off")),
+    snowMode: r(D.WEATHER),
+    strips: Array.from({ length: Math.floor(Math.random() * 3) }, () => {
+      const q = D.READY[Math.floor(Math.random() * D.READY.length)];
+      return D.cleanStrip({ ...q, id: D.newId("l"), colors: q.colors.map(() => D.LED_COLORS[Math.floor(Math.random() * D.LED_COLORS.length)]), pat: r(D.MOVES) });
+    })
   });
   play("found");
   rebuild();
@@ -152,14 +158,22 @@ const look = () => [
     "div",
     {},
     lab("Mood"),
-    chips(D.THEMES, A.tree.theme, (v) => {
-      A.tree.theme = v;
-      Object.assign(c(), D.lookOf(v));
-      play("pick");
-      rebuild();
-      touch();
-      setTimeout(() => studio(), 80);
-    })
+    pickRow(
+      D.THEMES,
+      A.tree.theme,
+      (v) => {
+        // A mood brings its own strips, but never takes away ones you added yourself.
+        const mine = c().strips.filter((s) => !/^m\d$/.test(s.id)),
+          l = D.lookOf(v);
+        A.tree.theme = v;
+        Object.assign(c(), l, mine.length ? { strips: mine } : {});
+        play("pick");
+        rebuild();
+        touch();
+        setTimeout(() => studio(), 80);
+      },
+      { cls: "dot", dot: (t) => t.dot }
+    )
   ),
   h(
     "div",
@@ -194,23 +208,229 @@ const look = () => [
   h(
     "div",
     {},
-    lab("Lights"),
-    pickRow(D.LIGHTS, c().lightColor, (v) => set("lightColor", v), { cls: "dot", dot: (l) => l.dot }),
-    chips(D.PATTERNS, c().lightPattern, (v) => set("lightPattern", v), true)
+    lab("Weather"),
+    chips(D.WEATHER, c().snowMode, (v) => set("snowMode", v), true)
   ),
   h(
     "div",
     {},
-    lab("Weather"),
-    chips(D.WEATHER, c().snowMode, (v) => set("snowMode", v), true)
+    lab("Band round the pot"),
+    pickRow(D.SASHES, c().sash || "", (v) => set("sash", v), { cls: "dot", dot: (s) => s.dot })
   ),
-  (() => {
-    const o = h("input", { type: "range", min: "80", max: "125", step: "5", "aria-label": "Fullness" });
-    o.value = c().density;
-    o.addEventListener("change", () => set("density", +o.value));
-    return h("label", { cls: "vol" }, "Fullness", o);
-  })()
+  h("div", { cls: "slides" }, slide("Fullness", "density", 80, 125, 5, 100), slide("Snow on the branches", "frost", 0, 100, 5, FROST[c().foliage] ?? 30))
 ];
+// How much snow each kind of needle carries when nobody has said otherwise.
+const FROST = { evergreen: 30, frosted: 85, emerald: 15, silver: 60, velvet: 25, champagne: 100, ivory: 50, blush: 20, gold: 10, ember: 10, plum: 25, onyx: 15 };
+function slide(name, key, lo, hi, st, d, live) {
+  const i = h("input", { type: "range", min: String(lo), max: String(hi), step: String(st), "aria-label": name });
+  i.value = c()[key] ?? d;
+  if (live) i.addEventListener("input", () => live(+i.value));
+  i.addEventListener("change", () => set(key, +i.value));
+  return h("label", { cls: "vol" }, name, i);
+}
+
+/* ---------- Lights: the tree's own string, then LED strips on top ---------- */
+// Up to four colours. Tap a dot to choose it, then tap a colour for it.
+function colours(list, on) {
+  const box = h("div", { cls: "cols" });
+  let at = 0;
+  const draw = () => {
+    const own = h("input", { type: "color", "aria-label": "Any colour you like" });
+    own.value = list[at];
+    own.addEventListener("input", () => {
+      list[at] = own.value;
+      box.querySelector('[aria-pressed="true"] i').style.background = own.value;
+      on(true);
+    });
+    own.addEventListener("change", () => (on(), draw()));
+    box.replaceChildren(
+      h(
+        "div",
+        { cls: "slots" },
+        list.map((k, i) =>
+          h("button", { type: "button", "aria-pressed": String(i === at), "aria-label": `Colour ${i + 1}`, onclick: () => ((at = i), draw()) }, h("i", { style: "background:" + k }))
+        ),
+        list.length < 4 &&
+          h("button", { type: "button", cls: "add", "aria-label": "Add a colour", onclick: () => (list.push(D.LED_COLORS[(list.length * 5 + 2) % D.LED_COLORS.length]), (at = list.length - 1), on(), draw()) }, icon("plus")),
+        list.length > 1 && btn("mini", "Remove", () => (list.splice(at, 1), (at = Math.max(0, at - 1)), on(), draw()))
+      ),
+      h(
+        "div",
+        { cls: "inks" },
+        D.LED_COLORS.map((k) =>
+          h("button", { type: "button", "aria-label": k, "aria-pressed": String(list[at].toLowerCase() === k), style: "background:" + k, onclick: () => ((list[at] = k), play("pick"), on(), draw()) })
+        ),
+        h("label", { cls: "own", title: "Any colour" }, own)
+      )
+    );
+  };
+  draw();
+  return box;
+}
+const lights = () => {
+  const mineBox = h("div"),
+    showMine = () => {
+      if (c().lightColor !== "mine") return mineBox.replaceChildren();
+      c().lightMine = c().lightMine?.length ? c().lightMine : ["#ffb352", "#ff2e9a"];
+      mineBox.replaceChildren(
+        colours(c().lightMine, (live) => {
+          if (live) return;
+          rebuild(true);
+          touch();
+        })
+      );
+    };
+  showMine();
+  return [
+    h(
+      "div",
+      { style: "display:grid;gap:10px" },
+      lab("The tree’s own lights"),
+      pickRow([...D.LIGHTS, { id: "mine", name: "My colours", dot: "conic-gradient(#ff3b30,#ffe03a,#34e06a,#2f9bff,#c04bff,#ff3b30)" }], c().lightColor, (v) => (set("lightColor", v), showMine()), { cls: "dot", dot: (l) => l.dot }),
+      mineBox,
+      chips(D.PATTERNS, c().lightPattern, (v) => set("lightPattern", v), true),
+      h("div", { cls: "slides" }, slide("Bulb size", "lightSize", 0.6, 2.2, 0.1, 1), slide("Speed", "lightSpeed", 0.25, 3, 0.05, 1))
+    ),
+    strips()
+  ];
+};
+let openStrip = null;
+function strips() {
+  const box = h("div", { style: "display:grid;gap:12px" }),
+    L = () => c().strips,
+    push = (tint) => S()?.setStrips(L(), tint);
+  const swatch = (s) => (s.pat === "rainbow" ? "linear-gradient(90deg,#ff3b30,#ffe03a,#34e06a,#2f9bff,#c04bff)" : s.colors.length > 1 ? `linear-gradient(90deg,${s.colors.map((k, i) => `${k} ${(i / s.colors.length) * 100}% ${((i + 1) / s.colors.length) * 100}%`).join(",")})` : s.colors[0]);
+  const nameOf = (list, id) => list.find((x) => x.id === id)?.name;
+  const add = (q) => {
+    if (L().length >= D.MOST_STRIPS) return toast(`${D.MOST_STRIPS} strips is the most one tree can carry.`, { bad: true });
+    const s = D.cleanStrip({ ...q, id: D.newId("l") });
+    L().push(s);
+    openStrip = s.id;
+    play("found");
+    buzz(12);
+    push();
+    touch();
+    draw();
+    box.querySelector(`[data-strip="${s.id}"]`)?.scrollIntoView({ block: "start", behavior: A.calm ? "auto" : "smooth" });
+  };
+  const range = (name, s, key, lo, hi, st, tint) => {
+    const i = h("input", { type: "range", min: String(lo), max: String(hi), step: String(st), "aria-label": name });
+    i.value = s[key];
+    if (tint)
+      i.addEventListener("input", () => {
+        s[key] = +i.value;
+        push(true);
+      });
+    i.addEventListener("change", () => {
+      s[key] = +i.value;
+      push(tint);
+      touch();
+    });
+    return h("label", { cls: "vol" }, name, i);
+  };
+  const editor = (s) => {
+    const col = h("div");
+    const drawCol = () =>
+      col.replaceChildren(
+        s.pat === "rainbow"
+          ? h("p", { cls: "soft" }, "Rainbow uses every colour.")
+          : colours(s.colors, (live) => {
+              push(true);
+              if (!live) {
+                touch();
+                head();
+              }
+            })
+      );
+    const head = () => {
+      const i = box.querySelector(`[data-strip="${s.id}"] .sw1`);
+      if (i) i.style.background = swatch(s);
+      const t = box.querySelector(`[data-strip="${s.id}"] small`);
+      if (t) t.textContent = `${nameOf(D.LEDS, s.look)}, ${nameOf(D.MOVES, s.pat).toLowerCase()}`;
+    };
+    const wraps = range("Turns", s, "wraps", 1, 9, 1),
+      count = range("How many lights", s, "n", 12, 120, 4);
+    count.hidden = s.look === "tube";
+    wraps.hidden = s.path === "pot";
+    drawCol();
+    return h(
+      "div",
+      { cls: "strip-ed" },
+      lab("Colours"),
+      col,
+      lab("What they do"),
+      chips(
+        D.MOVES,
+        s.pat,
+        (v) => {
+          const swap = (s.pat === "rainbow") !== (v === "rainbow");
+          s.pat = v;
+          play("pick");
+          push(true);
+          touch();
+          if (swap) drawCol(); // otherwise the colour you were on stays chosen
+          head();
+        },
+        true
+      ),
+      lab("Kind"),
+      chips(D.LEDS, s.look, (v) => ((s.look = v), (count.hidden = v === "tube"), play("pick"), push(), touch(), head()), true),
+      lab("How it’s wrapped"),
+      chips(D.PATHS, s.path, (v) => ((s.path = v), (wraps.hidden = v === "pot"), play("pick"), push(), touch()), true),
+      h("div", { cls: "slides" }, range("Speed", s, "speed", 0.25, 3, 0.05, true), range("Brightness", s, "bright", 0.25, 1.8, 0.05, true), wraps, count),
+      h(
+        "div",
+        { cls: "row", style: "margin:0" },
+        btn("alt", "Copy it", () => add({ ...s, colors: [...s.colors] })),
+        btn("alt", "Take it off", () => {
+          c().strips = L().filter((x) => x !== s);
+          openStrip = null;
+          play("shed");
+          push();
+          touch();
+          draw();
+        })
+      )
+    );
+  };
+  const draw = () =>
+    box.replaceChildren(
+      ...[
+        lab("LED strips", L().length ? `${L().length} of ${D.MOST_STRIPS}` : "wrap as many as six"),
+        ...L().map((s, i) =>
+          h(
+            "div",
+            { cls: "led" + (openStrip === s.id ? " on" : ""), "data-strip": s.id },
+            h(
+              "button",
+              {
+                type: "button",
+                cls: "ledhead",
+                "aria-expanded": String(openStrip === s.id),
+                onclick: () => {
+                  openStrip = openStrip === s.id ? null : s.id;
+                  draw();
+                }
+              },
+              h("i", { cls: "sw1", style: "background:" + swatch(s) }),
+              h("span", {}, `Strip ${i + 1}`, h("small", {}, `${nameOf(D.LEDS, s.look)}, ${nameOf(D.MOVES, s.pat).toLowerCase()}`)),
+              icon(openStrip === s.id ? "close" : "pen")
+            ),
+            openStrip === s.id && editor(s)
+          )
+        ),
+        L().length < D.MOST_STRIPS && h("p", { cls: "soft" }, "Tap one to wrap it on. You can change everything about it."),
+        L().length < D.MOST_STRIPS &&
+          h(
+            "div",
+            { cls: "strip" },
+            D.READY.map((q) => h("button", { type: "button", cls: "pick dot", onclick: () => add(q) }, h("i", { style: "background:" + swatch(q) }), q.name))
+          )
+      ].filter(Boolean)
+    );
+  draw();
+  return box;
+}
 const room = () =>
   c().decor.length >= 80 ? (toast("80 is all this tree can hold. Take something off first."), false) : true;
 function add(kind, itemId) {
@@ -398,6 +618,7 @@ export function unselect() {
 export const resetStudio = () => {
   undo = [];
   last = "";
+  openStrip = null;
   state = "";
   unselect();
 };

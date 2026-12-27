@@ -40,6 +40,9 @@ export const U = {
   uTouchF: { value: 0 },
   uSnow: { value: 1 },
   uPat: { value: 1 },
+  uPatS: { value: 1 },
+  uBeat: { value: 0 },
+  uBeatN: { value: 0 },
   uLights: { value: 1 },
   uParty: { value: 0 },
   uKeyDir: { value: v3(0.5, 0.7, 0.6).normalize() },
@@ -58,16 +61,20 @@ export const U = {
 };
 
 export const GLSL = /* glsl */ `
-uniform float uTime, uWind, uTouchF, uPat, uLights, uParty, uFogD;
+uniform float uTime, uWind, uTouchF, uPat, uPatS, uBeat, uBeatN, uLights, uParty, uFogD;
 uniform vec2 uGust; uniform vec3 uTouch, uFogCol;
 float sst(float a, float b, float x){ float t = clamp((x - a) / (b - a), 0., 1.); return t * t * (3. - 2. * t); }
 vec3 qrot(vec4 q, vec3 v){ return v + 2.0 * cross(q.xyz, cross(q.xyz, v) + q.w * v); }
 float h11(float p){ p = fract(p * .1031); p *= p + 33.33; p *= p + p; return fract(p); }
 // How bright a bulb is right now. ph: its own phase, u: how high up the string it sits.
 float twinkle(float ph, float u){
-  float t = uTime;
+  float t = uTime * uPatS;
   float a = 1.0;
-  if (uPat > 1.5) a = .16 + .84 * pow(max(0., sin(t * 2.2 - u * 9.)), 1.5);
+  if (uPat > 5.5) a = .2 + 1.15 * uBeat * (.4 + .6 * step(.5, fract(ph * 7. + uBeatN * .5)));
+  else if (uPat > 4.5) { float e = t * 1.8 + ph * 9.; a = .2 + 1.6 * step(.8, h11(floor(e) + ph * 31.)) * pow(1. - fract(e), 2.); }
+  else if (uPat > 3.5) a = .08 + 1.15 * pow(.5 + .5 * cos(6.28318 * (u * 22. - t * .9)), 3.);
+  else if (uPat > 2.5) a = .13 + .9 * pow(.5 + .5 * sin(t * 1.5), 1.5);
+  else if (uPat > 1.5) a = .16 + .84 * pow(max(0., sin(t * 2.2 - u * 9.)), 1.5);
   else if (uPat > .5) { float s = sin(t * (1.1 + h11(ph) * 1.7) + ph * 6.283); a = .62 + .38 * s; a *= 1. - .75 * sst(.93, 1., sin(t * .7 + ph * 40.)); }
   float beat = step(.5, fract(t * 2.1 + floor(ph * 3.) / 3.));
   return mix(a, .1 + 1.6 * beat, uParty) * uLights;

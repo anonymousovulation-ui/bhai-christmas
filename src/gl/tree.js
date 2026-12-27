@@ -15,6 +15,8 @@ import {
   soften,
   dispose
 } from "./shared.js";
+import { moodFor } from "./moods.js";
+import { Strips, STRIP } from "./strips.js";
 
 export const FOLIAGE = {
   evergreen: { dark: "#0c2a1c", main: "#1f5a35", tip: "#5f9a4c", frost: 0.3 },
@@ -22,22 +24,39 @@ export const FOLIAGE = {
   emerald: { dark: "#052a20", main: "#0f6b4c", tip: "#3fae78", frost: 0.16 },
   silver: { dark: "#0c1c33", main: "#26507a", tip: "#86b3dc", frost: 0.62 },
   velvet: { dark: "#06282d", main: "#146069", tip: "#4fa6a2", frost: 0.24 },
-  champagne: { dark: "#3a4a50", main: "#7c959b", tip: "#d3e2e4", frost: 1.0 }
+  champagne: { dark: "#3a4a50", main: "#7c959b", tip: "#d3e2e4", frost: 1.0 },
+  ivory: { dark: "#6a6f78", main: "#c3cad2", tip: "#f6f8fb", frost: 0.5 },
+  blush: { dark: "#4a1830", main: "#b8527f", tip: "#ffb3cf", frost: 0.2 },
+  gold: { dark: "#3d2606", main: "#a87416", tip: "#ffd977", frost: 0.1 },
+  ember: { dark: "#3a0f08", main: "#9c3412", tip: "#f08a3a", frost: 0.1 },
+  plum: { dark: "#1c0d33", main: "#56308a", tip: "#a884dc", frost: 0.25 },
+  onyx: { dark: "#050807", main: "#16211d", tip: "#42564e", frost: 0.15 }
 };
 const SHAPES = {
   classic: { y0: 0.78, y1: 5.25, r: 1.95, pow: 0.86 },
   alpine: { y0: 0.74, y1: 5.75, r: 1.5, pow: 0.96 },
   spruce: { y0: 0.76, y1: 4.95, r: 2.25, pow: 0.76 },
-  royal: { y0: 0.76, y1: 5.5, r: 2.05, pow: 0.86, tiers: 6 }
+  royal: { y0: 0.76, y1: 5.5, r: 2.05, pow: 0.86, tiers: 6 },
+  pencil: { y0: 0.72, y1: 5.8, r: 1.14, pow: 0.82 },
+  round: { y0: 0.8, y1: 4.7, r: 2.05, pow: 0.52 },
+  cake: { y0: 0.76, y1: 5.2, r: 2.12, pow: 0.8, tiers: 3 }
 };
 export const LIGHTS = {
   tungsten: ["#ffb352", "#ffc470", "#ffd79a"],
   "ruby-gold": ["#ff4a3d", "#ffbe55", "#ffd08a"],
   ice: ["#bcd9ff", "#7db4ff", "#f0f6ff"],
   bazaar: ["#ff3f8c", "#ffa41c", "#20d6bd", "#ffe04a", "#8a5bff"],
-  aurora: ["#3df5b8", "#5aa2ff", "#b9ffe0"]
+  aurora: ["#3df5b8", "#5aa2ff", "#b9ffe0"],
+  rainbow: ["#ff3b30", "#ff9500", "#ffe03a", "#34e06a", "#2f9bff", "#a24bff"],
+  tiranga: ["#ff8a1f", "#fff6e6", "#1fbf4a"],
+  candy: ["#ff2f3f", "#fff1ef"],
+  gulabi: ["#ff5fa2", "#ffc0d9", "#ff8fc0"],
+  purple: ["#a35bff", "#d9b3ff", "#6f3bff"],
+  emerald: ["#1fe08a", "#b8ffcf", "#ffd36a"],
+  neon: ["#ff2e9a", "#2ee6ff", "#b14bff"],
+  diya: ["#ff7a1c", "#ffb03a", "#ff5a14"]
 };
-export const PATTERNS = { steady: 0, twinkle: 1, cascade: 2, off: 1 };
+export const PATTERNS = { steady: 0, twinkle: 1, cascade: 2, breathe: 3, chase: 4, sparkle: 5, dance: 6, off: 1 };
 
 /* ---------- Needles: every one is real geometry, lit per vertex ---------- */
 function sprigGeometry(needles, wide) {
@@ -98,6 +117,12 @@ const LIT = /* glsl */ `
 uniform vec3 uKeyDir, uKeyCol, uRimDir, uRimCol, uSkyCol, uGndCol;
 vec3 ambientAt(vec3 n){ return mix(uGndCol, uSkyCol, n.y * .5 + .5); }`;
 
+const SPILL = `
+#ifdef STRIPS
+${STRIP}
+attribute vec4 iGlow;
+vec3 spill(float y){ if (iGlow.w < .02) return vec3(0.); vec4 L = strip(iGlow.xyz, y / 5.5); return L.rgb * L.a * iGlow.w; }
+#endif`;
 function needleMaterial() {
   return new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
@@ -112,6 +137,7 @@ function needleMaterial() {
       GLSL +
       SWAY +
       LIT +
+      SPILL +
       /* glsl */ `
       attribute vec2 aT; attribute vec4 iPos, iQuat, iData, iLight; // iData: ao, flex, phase, string height
       uniform vec3 uDark, uMain, uTip; uniform float uFrost, uSnow;
@@ -136,6 +162,9 @@ function needleMaterial() {
         c += (alb * .7 + uTip * .22) * uRimCol * (thru * 1.5 + max(0., dot(N, uRimDir)) * .55) * shade;
         c += uKeyCol * pow(clamp(dot(n, normalize(uKeyDir + V)), 0., 1.), 24.) * .10 * tip * ao;
         c += (alb * 1.15 + .012) * iLight.rgb * twinkle(iLight.a, iData.w) * (.55 + .45 * tip);
+        #ifdef STRIPS
+        c += (alb * 1.2 + .014) * spill(iPos.y) * (.5 + .5 * tip);
+        #endif
         vC = fogged(c, length(mv.xyz));
         gl_Position = projectionMatrix * mv;
       }`,
@@ -153,6 +182,7 @@ function snowClumpMaterial() {
       GLSL +
       SWAY +
       LIT +
+      SPILL +
       /* glsl */ `
       attribute vec4 iPos, iQuat, iData, iLight; uniform float uAmt, uSnow; varying vec3 vC;
       void main(){
@@ -165,6 +195,9 @@ function snowClumpMaterial() {
         vec3 c = alb * ambientAt(n) * 1.15 + alb * uKeyCol * max(0., (dot(n, uKeyDir) + .45) / 1.45) * .95;
         c += vec3(.62, .76, 1.) * uRimCol * (pow(clamp(dot(V, -normalize(uRimDir + n * .5)), 0., 1.), 2.) * .8 + max(0., dot(n, uRimDir)) * .5);
         c += alb * iLight.rgb * twinkle(iLight.a, iData.w) * .75;
+        #ifdef STRIPS
+        c += alb * spill(iPos.y) * .7;
+        #endif
         vC = fogged(c, length(mv.xyz)); gl_Position = projectionMatrix * mv;
       }`,
     fragmentShader: `varying vec3 vC; void main(){ gl_FragColor = vec4(vC, 1.);
@@ -180,14 +213,14 @@ export function haloMaterial(spikes = 0) {
     transparent: true,
     depthWrite: false,
     blending: THREE.AdditiveBlending,
-    uniforms: { ...U, uK: { value: 1 } },
+    uniforms: { ...U, uK: { value: 1 }, uNear: { value: 0.12 } },
     defines: { SPIKES: spikes },
     vertexShader:
       GLSL +
-      /* glsl */ `attribute vec4 iPos, iCol; attribute vec2 iTw; varying vec2 vU; varying vec3 vC; uniform float uK;
+      /* glsl */ `attribute vec4 iPos, iCol; attribute vec2 iTw; varying vec2 vU; varying vec3 vC; uniform float uK, uNear;
       void main(){ vU = position.xy * 2.; vec4 mv = modelViewMatrix * vec4(iPos.xyz, 1.);
         float t = twinkle(iTw.x, iTw.y); if (iTw.y < 0.) t = 1.;
-        mv.xyz += normalize(-mv.xyz) * .12; mv.xy += position.xy * iPos.w * (.7 + .3 * t);
+        mv.xyz += normalize(-mv.xyz) * uNear; mv.xy += position.xy * iPos.w * (.7 + .3 * t);
         vC = iCol.rgb * iCol.a * t * uK * exp(-uFogD * uFogD * dot(mv.xyz, mv.xyz)); gl_Position = projectionMatrix * mv; }`,
     fragmentShader: `varying vec2 vU; varying vec3 vC; void main(){ float d = length(vU); if (d > 1.) discard;
       float g = pow(1. - d, 3.) * .6 + pow(max(0., 1. - d * 3.2), 2.);
@@ -273,6 +306,7 @@ export class Tree {
     this.needles.userData.keep = this.snowMat.userData.keep = true;
     this.bulbs = [];
     this.spin = [];
+    this.strips = new Strips(this, SWAY);
     this.shape = SHAPES.classic;
     this.topY = 5.4;
   }
@@ -283,7 +317,7 @@ export class Tree {
     let r = s.r * this.lush * Math.pow(k, s.pow);
     if (s.tiers) {
       const f = (k * s.tiers) % 1;
-      r *= 0.76 + 0.32 * Math.pow(f, 0.8);
+      r *= s.tiers < 4 ? 0.54 + 0.54 * Math.pow(f, 0.9) : 0.76 + 0.32 * Math.pow(f, 0.8);
     }
     return r;
   }
@@ -296,6 +330,9 @@ export class Tree {
 
   build(cfg, theme, q, years = 1) {
     this.lowGlow = !q.tier;
+    this.q = q;
+    this.mood = moodFor(theme);
+    this.group.remove(this.strips.group);
     for (const c of [...this.group.children]) dispose(c);
     this.spin = [];
     this.flames = [];
@@ -308,15 +345,18 @@ export class Tree {
     nu.uDark.value.set(fol.dark);
     nu.uMain.value.set(fol.main);
     nu.uTip.value.set(fol.tip);
-    this.frost = fol.frost;
+    this.frost = cfg.frost === undefined || cfg.frost === null ? fol.frost : clamp(+cfg.frost / 100 || 0, 0, 1);
+    this.sash = cfg.sash;
     this.setSnowy(this.snowy ?? true);
     U.uPat.value = PATTERNS[cfg.lightPattern] ?? 1;
+    U.uPatS.value = clamp(+cfg.lightSpeed || 1, 0.25, 3);
     this.lightsOn = cfg.lightPattern !== "off";
+    this.bulbSize = clamp(+cfg.lightSize || 1, 0.6, 2.2);
 
     // 1. The string of lights comes first, because the needles are lit by it.
     const S = this.shape,
       H = S.y1 - S.y0,
-      pal = (LIGHTS[cfg.lightColor] || LIGHTS.tungsten).map(col),
+      pal = (cfg.lightColor === "mine" && cfg.lightMine?.length ? cfg.lightMine : LIGHTS[cfg.lightColor] || LIGHTS.tungsten).map(col),
       count = q.tier ? 128 : 80,
       bulbs = [];
     for (let i = 0; i < count; i++) {
@@ -578,11 +618,40 @@ export class Tree {
     }
     this.group.add(caster);
 
-    this.trunk(theme);
+    this.trunk();
     this.lights(bulbs);
-    this.garland(cfg.garland, theme, q);
-    this.topper(cfg.topper, theme);
+    this.garland(cfg.garland, q);
+    this.topper(cfg.topper);
+    this.mainGlow = this.glow.clone();
+    this.setStrips(cfg.strips || []);
+    this.group.add(this.strips.group);
     return this;
+  }
+  // Puts strips on, or changes where they run, without growing the tree again.
+  setStrips(list) {
+    this.strips.build(list, this.q);
+    const on = list.length > 0 && this.q.tier > 0;
+    for (const m of [this.needles, this.snowMat])
+      if (!!m.defines?.STRIPS !== on) {
+        m.defines = on ? { STRIPS: 1 } : {};
+        m.needsUpdate = true;
+      }
+    if (on)
+      for (const P of this.plants)
+        P.m.geometry.setAttribute("iGlow", new THREE.InstancedBufferAttribute(this.strips.spill(P.pos), 4));
+    this.blend();
+  }
+  tintStrips(list) {
+    this.strips.tint(list);
+    this.blend();
+  }
+  // The colour the whole tree gives off, for everything standing near it.
+  blend() {
+    const s = this.strips,
+      k = Math.min(0.75, s.power * 0.25);
+    this.glow = this.lightsOn ? this.mainGlow.clone().lerp(s.avg, k) : s.power ? s.avg.clone() : this.mainGlow.clone();
+    this.lit = this.lightsOn || s.power > 0;
+    U.uGlow.value.copy(this.glow);
   }
   setSnowy(on) {
     this.snowy = on;
@@ -591,7 +660,7 @@ export class Tree {
     this.snowMat.uniforms.uAmt.value = f;
   }
 
-  trunk(theme) {
+  trunk() {
     const bark = tex(
       canvas(128, 256, (x, w, h) => {
         const r = rng(5);
@@ -670,7 +739,7 @@ export class Tree {
     const sash = new THREE.Mesh(
       new THREE.CylinderGeometry(0.556, 0.522, 0.11, 48, 1, true),
       new THREE.MeshStandardMaterial({
-        color: theme === "midnight" ? "#2c4f9a" : theme === "desi" ? "#c2185b" : "#b3222c",
+        color: /^#[0-9a-f]{6}$/i.test(this.sash || "") ? this.sash : this.mood.sash,
         roughness: 0.42,
         metalness: 0.15,
         side: THREE.DoubleSide
@@ -682,8 +751,9 @@ export class Tree {
 
   lights(bulbs) {
     if (!this.lightsOn) return;
+    const Z = this.bulbSize;
     const g = new THREE.InstancedBufferGeometry(),
-      s = new THREE.IcosahedronGeometry(0.03, 1);
+      s = new THREE.IcosahedronGeometry(0.03 * Z, 1);
     g.setAttribute("position", s.attributes.position);
     g.setAttribute("normal", s.attributes.normal);
     const P = [],
@@ -712,12 +782,12 @@ export class Tree {
     );
     m.frustumCulled = false;
     this.group.add(m);
-    this.halo = halos(bulbs.map((b) => ({ p: b.p, s: 0.42, c: b.c, a: 0.5, ph: b.ph, u: b.u })));
+    this.halo = halos(bulbs.map((b) => ({ p: b.p, s: 0.42 * (0.55 + 0.45 * Z), c: b.c, a: 0.5, ph: b.ph, u: b.u })));
     this.halo.material.uniforms.uK.value = this.lowGlow ? 0.4 : 1;
     this.group.add(this.halo);
   }
 
-  garland(id, theme, q) {
+  garland(id, q) {
     if (!id || id === "none") return;
     const S = this.shape,
       pts = [],
@@ -748,7 +818,7 @@ export class Tree {
       );
       const map = tex(
         canvas(64, 64, (x) => {
-          x.fillStyle = theme === "midnight" ? "#2c5aa8" : theme === "desi" ? "#c2185b" : "#b01c2a";
+          x.fillStyle = this.mood.band;
           x.fillRect(0, 0, 64, 64);
           x.fillStyle = "#e8bd66";
           x.fillRect(3, 0, 5, 64);
@@ -775,9 +845,11 @@ export class Tree {
       this.group.add(m);
       return;
     }
-    const gold = id === "gold-beads",
+    const gold = id === "gold-beads" || id === "silver-beads",
       mari = id === "marigold",
-      n = mari ? 116 : 210;
+      corn = id === "popcorn",
+      chili = id === "mirchi",
+      n = mari ? 116 : chili ? 130 : corn ? 170 : 210;
     let geo, mat;
     if (mari) {
       geo = marigoldGeometry(q.tier >= 2 ? 1 : 0.6);
@@ -786,10 +858,16 @@ export class Tree {
         amount: 0.6,
         noflip: true
       });
+    } else if (corn) {
+      geo = popcornGeometry();
+      mat = soften(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85 }), { sss: "#fff0cc", amount: 0.5, noflip: true });
+    } else if (chili) {
+      geo = chiliGeometry(q.tier >= 2 ? 9 : 6).scale(1.4, 1.4, 1.4);
+      mat = new THREE.MeshPhysicalMaterial({ vertexColors: true, roughness: 0.28, clearcoat: 1, clearcoatRoughness: 0.2 });
     } else {
       geo = new THREE.SphereGeometry(gold ? 0.034 : 0.038, q.tier >= 2 ? (q.touch ? 10 : 12) : 8, q.tier >= 2 ? (q.touch ? 7 : 9) : 6);
       mat = gold
-        ? new THREE.MeshStandardMaterial({ color: "#f0b953", metalness: 1, roughness: 0.16 })
+        ? new THREE.MeshStandardMaterial({ color: id === "silver-beads" ? "#e6ecf6" : "#f0b953", metalness: 1, roughness: 0.16 })
         : new THREE.MeshPhysicalMaterial({
             color: "#f6efe9",
             roughness: 0.24,
@@ -806,8 +884,9 @@ export class Tree {
     for (let i = 0; i < n; i++) {
       const p = curve.getPointAt(i / (n - 1));
       o.position.copy(p);
-      o.rotation.set(r() * 6, r() * 6, r() * 6);
-      o.scale.setScalar(mari ? 0.85 + r() * 0.35 : i % 7 === 0 ? 1.55 : 1);
+      if (chili) o.rotation.set((r() - 0.5) * 0.7, r() * 6, (r() - 0.5) * 0.7);
+      else o.rotation.set(r() * 6, r() * 6, r() * 6);
+      o.scale.setScalar(mari || corn || chili ? 0.85 + r() * 0.35 : i % 7 === 0 ? 1.55 : 1);
       o.updateMatrix();
       m.setMatrixAt(i, o.matrix);
       if (mari) m.setColorAt(i, c.set(i % 3 === 0 ? "#ffc21a" : i % 3 === 1 ? "#ff8a0c" : "#ff6a08"));
@@ -815,12 +894,12 @@ export class Tree {
     this.group.add(m);
   }
 
-  topper(id, theme) {
+  topper(id) {
     const g = new THREE.Group(),
       y = this.shape.y1;
     g.position.y = y + 0.2;
     this.topY = y + 0.32;
-    const cold = theme === "midnight",
+    const cold = !!this.mood.cold,
       metal = new THREE.MeshStandardMaterial({
         color: cold ? "#dfe9fb" : "#ffc861",
         metalness: 1,
@@ -976,6 +1055,71 @@ export class Tree {
       this.spin.push((t) => {
         g.rotation.y = t * 0.8;
       });
+    } else if (id === "snowflake") {
+      const ice = new THREE.MeshPhysicalMaterial({
+          color: "#eaf5ff", roughness: 0.12, metalness: 0.1, clearcoat: 1, iridescence: 1, iridescenceIOR: 1.4, emissive: "#8fc4ff", emissiveIntensity: 0.7
+        }),
+        f = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        const arm = new THREE.Group();
+        const bar = (len, w, x, y, rz) => {
+          const m = new THREE.Mesh(new THREE.BoxGeometry(w, len, 0.045), ice);
+          m.position.set(x, y, 0);
+          m.rotation.z = rz;
+          m.castShadow = true;
+          arm.add(m);
+        };
+        bar(0.46, 0.042, 0, 0.23, 0);
+        for (const [y, l] of [[0.2, 0.15], [0.32, 0.12]])
+          for (const s of [-1, 1]) bar(l, 0.032, s * l * 0.36, y + l * 0.33, -s * 0.85);
+        arm.rotation.z = (i * Math.PI) / 3;
+        f.add(arm);
+      }
+      f.position.y = 0.28;
+      g.add(f);
+      this.spin.push((t, dt, th) => {
+        f.rotation.y = th + Math.sin(t * 0.5) * 0.5;
+        f.rotation.z = t * 0.12;
+      });
+    } else if (id === "heart") {
+      const s = new THREE.Shape();
+      s.moveTo(0, -0.34);
+      s.bezierCurveTo(-0.14, -0.2, -0.4, -0.04, -0.4, 0.16);
+      s.bezierCurveTo(-0.4, 0.36, -0.12, 0.4, 0, 0.2);
+      s.bezierCurveTo(0.12, 0.4, 0.4, 0.36, 0.4, 0.16);
+      s.bezierCurveTo(0.4, -0.04, 0.14, -0.2, 0, -0.34);
+      const e = new THREE.ExtrudeGeometry(s, { depth: 0.08, bevelEnabled: true, bevelThickness: 0.07, bevelSize: 0.05, bevelSegments: 5, curveSegments: 18 });
+      e.center();
+      const m = add(
+        e,
+        new THREE.MeshPhysicalMaterial({ color: "#e01238", roughness: 0.12, metalness: 0.25, clearcoat: 1, emissive: "#ff2450", emissiveIntensity: 0.55 }),
+        0,
+        0.3
+      );
+      this.spin.push((t, dt, th) => {
+        const b = t * 1.15 * TAU * 0.5,
+          k = 1 + 0.05 * Math.max(0, Math.sin(b)) + 0.07 * Math.pow(Math.max(0, Math.sin(b + 0.9)), 6);
+        m.scale.setScalar(k);
+        m.rotation.y = th + Math.sin(t * 0.45) * 0.35;
+      });
+    } else if (id === "crown") {
+      const band = add(new THREE.CylinderGeometry(0.3, 0.27, 0.12, 40, 1, true), metal, 0, 0.1);
+      metal.side = THREE.DoubleSide;
+      band.castShadow = true;
+      const gem = ["#e0183c", "#1f7dff", "#18b36a"].map(
+        (c) => new THREE.MeshPhysicalMaterial({ color: c, roughness: 0.05, clearcoat: 1, emissive: c, emissiveIntensity: 0.6 })
+      );
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * TAU,
+          p = add(new THREE.ConeGeometry(0.085, 0.27, 4), metal, Math.cos(a) * 0.3, 0.28, Math.sin(a) * 0.3);
+        p.scale.z = 0.35;
+        p.rotation.set(0, -a + Math.PI / 2, 0);
+        add(new THREE.SphereGeometry(0.035, 12, 8), metal, Math.cos(a) * 0.31, 0.43, Math.sin(a) * 0.31);
+        add(new THREE.OctahedronGeometry(0.042), gem[i % 3], Math.cos(a) * 0.3, 0.11, Math.sin(a) * 0.3);
+      }
+      this.spin.push((t) => {
+        g.rotation.y = t * 0.35;
+      });
     } else {
       const s = add(starGeometry(0.46, 0.19, 0.13));
       s.position.y = 0.24;
@@ -990,6 +1134,8 @@ export class Tree {
       1
     );
     this.glare.material.uniforms.uK.value = this.lowGlow ? 0.16 : 1;
+    // Solid toppers wear the glow behind them, or it would slice through.
+    if (id === "heart" || id === "crown") this.glare.material.uniforms.uNear.value = -0.42;
     g.add(this.glare);
     this.group.add(g);
     this.top = g;
@@ -1126,5 +1272,48 @@ export function marigoldGeometry(detail = 1) {
   g.setAttribute("normal", new THREE.Float32BufferAttribute(n, 3));
   g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
   g.setIndex(idx);
+  return g;
+}
+
+function popcornGeometry() {
+  // A puffed kernel: a lumpy ball, golden in the creases.
+  const g = new THREE.IcosahedronGeometry(0.05, 2),
+    p = g.attributes.position,
+    c = [];
+  for (let i = 0; i < p.count; i++) {
+    const v = v3().fromBufferAttribute(p, i).normalize(),
+      l = Math.pow(Math.abs(Math.sin(v.x * 3.1 + 1) * Math.cos(v.y * 3.4) + Math.sin(v.z * 3.7 + 2) * 0.6), 0.7),
+      k = 0.034 + 0.028 * l;
+    p.setXYZ(i, v.x * k, v.y * k, v.z * k);
+    c.push(...(l < 0.35 ? [0.95, 0.66, 0.22] : [1, 0.95, 0.83]));
+  }
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  g.computeVertexNormals();
+  return g;
+}
+function chiliGeometry(sides) {
+  // A curved red chilli with its green stalk, hanging point down.
+  const p = [], c = [], idx = [], rings = 9, red = [0.62, 0.012, 0.01], green = [0.08, 0.3, 0.04];
+  for (let i = 0; i <= rings; i++) {
+    const u = i / rings,
+      stalk = u < 0.16,
+      y = 0.05 - u * 0.21,
+      r = stalk ? 0.006 : 0.021 * Math.pow(Math.max(0, 1 - (u - 0.16) / 0.84), 0.6) + 0.0008,
+      x = 0.05 * u * u;
+    for (let j = 0; j < sides; j++) {
+      const a = (j / sides) * TAU;
+      p.push(x + Math.cos(a) * r, y, Math.sin(a) * r);
+      c.push(...(stalk ? green : red));
+    }
+    if (i) for (let j = 0; j < sides; j++) {
+      const a = (i - 1) * sides + j, b = (i - 1) * sides + ((j + 1) % sides);
+      idx.push(a, b, a + sides, b, b + sides, a + sides);
+    }
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute("color", new THREE.Float32BufferAttribute(c, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
   return g;
 }

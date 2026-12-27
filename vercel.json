@@ -49,6 +49,10 @@
   ],
   "rewrites": [
     {
+      "source": "/m/balle-balle.m4a",
+      "destination": "/m/balle.m4a"
+    },
+    {
       "source": "/t/:slug",
       "destination": "/api/share?slug=:slug"
     },

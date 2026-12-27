@@ -116,10 +116,13 @@ const brand = h(
 A.icons = () =>
   mk.top.replaceChildren(
     brand,
-    icoBtn(audio.playing ? "Stop the music" : "Play music", audio.playing ? "sound" : "mute", () => {
-      audio.playing ? audio.stop() : audio.play();
-      A.icons();
-    }),
+    Object.assign(
+      icoBtn(audio.playing ? "Stop the music" : "Play music", audio.playing ? "sound" : "mute", () => {
+        audio.choose(!audio.playing);
+        A.icons();
+      }),
+      { id: "music" }
+    ),
     icoBtn("Hide the words", "eye", () => {
       body.classList.add("quiet");
       A.stage?.inset({ b: 30, r: 0 });
@@ -208,7 +211,7 @@ A.dock = () => {
   if (!mk.moods.hidden) {
     const cur = A.view === "home" ? homeTheme : t.theme;
     mk.moods.replaceChildren(
-      ...THEMES.map((m) =>
+      ...shownMoods(cur).map((m) =>
         h(
           "button",
           {
@@ -217,17 +220,10 @@ A.dock = () => {
             "aria-pressed": String(m.id === cur),
             onclick: () => setMood(m.id)
           },
-          h("span", {
-            style:
-              "background:" +
-              {
-                classic: "linear-gradient(#24489c,#ffa071)",
-                desi: "linear-gradient(#5e2766,#ff9550)",
-                midnight: "linear-gradient(#02040f,#2f7ab0)"
-              }[m.id]
-          })
+          h("span", { style: "background:" + m.dot })
         )
-      )
+      ),
+      h("button", { type: "button", cls: "moremoods", "aria-label": "More moods", onclick: () => allMoods(cur) }, icon("plus"))
     );
   }
   if (A.view === "home") {
@@ -320,6 +316,40 @@ A.dock = () => {
   );
   fit();
 };
+// Three moods within reach, and the rest a tap away.
+const shownMoods = (cur) => {
+  const L = THEMES.slice(0, 3);
+  if (!L.some((m) => m.id === cur)) L[2] = THEMES.find((m) => m.id === cur) || L[2];
+  return L;
+};
+function allMoods(cur) {
+  sheet({
+    title: "Moods",
+    size: "half",
+    body: [
+      h("p", { cls: "soft" }, "Each one changes the sky, the light and how the tree is dressed."),
+      h(
+        "div",
+        { cls: "moodgrid" },
+        THEMES.map((m) =>
+          h(
+            "button",
+            {
+              type: "button",
+              "aria-pressed": String(m.id === cur),
+              onclick: (e) => {
+                e.currentTarget.parentNode.querySelectorAll("button").forEach((b) => b.setAttribute("aria-pressed", String(b === e.currentTarget)));
+                setMood(m.id);
+              }
+            },
+            h("i", { style: "background:" + m.dot }),
+            m.name
+          )
+        )
+      )
+    ]
+  });
+}
 function setMood(id) {
   play("pick");
   if (A.view === "home") return homeMood(id);
@@ -685,17 +715,17 @@ function baraat() {
   }, 11500);
 }
 function concert() {
-  if (concert.on || audio.playing) return;
+  if (concert.on) return;
   concert.on = true;
   egg("concert");
-  audio.setTrack("jingle");
-  audio.play();
+  audio.jump("jingle");
   A.icons();
   A.stage.setDecor(A.tree.config.decor);
   setTimeout(() => (concert.on = false), 30000);
 }
 audio.onfail = (why) => {
   A.icons();
+  if (why === "touch") OPENERS.forEach((n) => addEventListener(n, music, true));
   if (why === "net")
     toast("The song didn’t load. Check your internet and try again.", {
       bad: true,
@@ -706,7 +736,9 @@ audio.onbeat = (d, m) =>
   setTimeout(
     () => {
       const S = A.stage;
-      if (!S || !S.running || !S.decor.items.length) return;
+      if (!S || !S.running) return;
+      S.beat();
+      if (!S.decor.items.length) return;
       const L = S.decor.items,
         it = L[(m * 7 + ((Math.random() * 3) | 0)) % L.length];
       S.decor.poke(it, 0.45);
@@ -864,12 +896,14 @@ setInterval(() => {
   if (now() < nextSky) return;
   nextSky = Infinity;
   toast(`Happy New Year ${ist.getUTCFullYear()}`, { ms: 7000 });
+  audio.dip(12);
   if (!A.calm) A.stage.midnight();
 }, 1000);
 let nextSky = 0;
 async function midnight() {
   const S = A.stage;
   if (S?.running) S.midnight();
+  audio.dip(12);
   toast("Merry Christmas. The letters are open.", { ms: 8000 });
   if (A.view === "tree") {
     await new Promise((r) => setTimeout(r, 2500));
@@ -886,6 +920,28 @@ document.addEventListener(
   { passive: true }
 );
 for (const e of ["pointerup", "pointercancel"]) addEventListener(e, () => body.classList.remove("touching"));
+// Music from the moment the site opens where the browser allows it, and from the first touch where it doesn't.
+const slowNet = navigator.connection?.saveData || /2g/.test(navigator.connection?.effectiveType || "");
+function music(e) {
+  if (e?.target?.closest?.("#music")) return hushOpen();
+  if (!audio.welcome) return hushOpen();
+  if (slowNet) audio.jump("silent"); // the song is 3 MB, the tunes a tenth of that
+  else audio.play();
+  A.icons();
+  hushOpen();
+}
+const OPENERS = ["pointerup", "keydown", "click"],
+  hushOpen = () => OPENERS.forEach((n) => removeEventListener(n, music, true));
+OPENERS.forEach((n) => addEventListener(n, music, true));
+// Ask with a blink of silence. Installed to the home screen, or a regular here, the answer is often yes.
+// Only once the page has loaded: a sound still arriving would hold that up.
+const ask = () =>
+  audio.welcome &&
+  new Audio("/m/hush.wav").play().then(
+    () => audio.welcome && music(),
+    () => {}
+  );
+document.readyState === "complete" ? ask() : addEventListener("load", ask, { once: true });
 addEventListener("click", (e) => {
   if (e.target.closest("button")) play("tap");
 });

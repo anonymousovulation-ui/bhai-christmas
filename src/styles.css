@@ -62,6 +62,33 @@ html[data-theme="desi"] {
   --red: #c4175c;
   --red-lo: #920f43;
 }
+html[data-theme="gulabi"] {
+  --night: #2c0b30;
+  --red: #cf2f6b;
+  --red-lo: #9a1c4b;
+}
+html[data-theme="goa"] {
+  --night: #082238;
+  --red: #d8491f;
+  --red-lo: #a23312;
+}
+html[data-theme="neon"] {
+  --night: #0a0322;
+  --red: #c81b7a;
+  --red-lo: #90105a;
+}
+html[data-theme="kesar"] {
+  --night: #2a120b;
+  --red: #b8480c;
+  --red-lo: #863206;
+}
+html[data-theme="pahadi"] {
+  --night: #0f2f49;
+}
+html[data-theme="jungle"] {
+  --night: #04160f;
+  --red: #b32430;
+}
 html[data-theme="midnight"] {
   --night: #040a20;
   --red: #2b55b8;
@@ -2133,4 +2160,164 @@ body:has(.letter.on) #ui .dock {
   font-size: 14px;
   line-height: 1.35;
   color: var(--ink2);
+}
+
+/* moods, all of them */
+.moods .moremoods svg {
+  width: 20px;
+  height: 20px;
+  filter: drop-shadow(0 1px 4px #0008);
+}
+.moodgrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(98px, 1fr));
+  gap: 14px 10px;
+}
+.moodgrid button {
+  display: grid;
+  gap: 6px;
+  font-size: 14px;
+  font-weight: 550;
+  text-align: center;
+  line-height: 1.2;
+}
+.moodgrid i {
+  height: 76px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #16214d22;
+}
+.moodgrid [aria-pressed="true"] {
+  font-weight: 700;
+}
+.moodgrid [aria-pressed="true"] i {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4.5px var(--red);
+}
+
+/* lights */
+.slides {
+  display: grid;
+  gap: 4px;
+}
+.cols {
+  display: grid;
+  gap: 10px;
+  padding: 4px 0;
+}
+.slots {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+.slots > button:not(.mini) {
+  width: 46px;
+  height: 46px;
+  display: grid;
+  place-items: center;
+}
+.slots i {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px #16214d44;
+}
+.slots [aria-pressed="true"] i {
+  box-shadow:
+    0 0 0 2.5px var(--paper),
+    0 0 0 5px var(--ink);
+}
+.slots .add {
+  border: 1.5px dashed var(--ink2);
+  border-radius: 50%;
+  width: 36px !important;
+  height: 36px !important;
+  margin: 0 5px;
+}
+.slots .add svg {
+  width: 18px;
+  height: 18px;
+}
+.slots .mini {
+  margin-left: auto;
+}
+.inks {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(40px, 1fr));
+  gap: 8px;
+}
+.inks button,
+.inks .own {
+  height: 40px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px #16214d33;
+  position: relative;
+  overflow: hidden;
+}
+.inks [aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 3px solid #fff;
+  outline: 2px solid var(--ink);
+  outline-offset: -5px;
+  border-radius: 4px;
+}
+.inks .own {
+  background: conic-gradient(#ff3b30, #ffe03a, #34e06a, #2f9bff, #c04bff, #ff3b30);
+  cursor: pointer;
+}
+.inks .own input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+.led {
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  min-width: 0;
+}
+.led.on {
+  border-color: var(--ink);
+}
+.ledhead {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  text-align: left;
+  font-weight: 650;
+}
+.ledhead span {
+  flex: 1;
+}
+.ledhead small {
+  display: block;
+  font-weight: 450;
+  font-size: 14px;
+  color: var(--ink2);
+}
+.ledhead i {
+  width: 46px;
+  height: 14px;
+  border-radius: 7px;
+  box-shadow: inset 0 0 0 1px #16214d33;
+}
+.ledhead svg {
+  width: 20px;
+  height: 20px;
+}
+.strip-ed {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 10px;
+  padding: 4px 12px 14px;
+}
+.strip-ed .strip {
+  margin: 0 -12px;
+  padding: 0 12px 4px;
 }

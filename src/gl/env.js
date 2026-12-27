@@ -20,62 +20,8 @@ import { halos, flame, marigoldGeometry } from "./tree.js";
 import { gold, std, memo, ENV } from "./materials.js";
 import { autoGeometry } from "./decor.js";
 
-export const MOODS = {
-  classic: {
-    top: "#081644",
-    mid: "#24489c",
-    low: "#ffa071",
-    fog: "#2c4a94",
-    snow: "#d5e2f8",
-    key: "#ffcf9c",
-    keyI: 1.55,
-    rim: "#7ea6ff",
-    rimI: 1.7,
-    sky: "#4468c4",
-    gnd: "#2a3a78",
-    stars: 0.7,
-    exp: 1.02,
-    lift: [0.0, 0.004, 0.018],
-    gain: [1.05, 1.0, 0.98],
-    sat: 1.16
-  },
-  desi: {
-    top: "#170d44",
-    mid: "#5e2766",
-    low: "#ff9550",
-    fog: "#5b3260",
-    snow: "#f3e2dc",
-    key: "#ffd8ac",
-    keyI: 1.55,
-    rim: "#ff8ab4",
-    rimI: 1.5,
-    sky: "#7d5aa2",
-    gnd: "#4c3056",
-    stars: 0.4,
-    exp: 1.02,
-    lift: [0.008, 0.002, 0.018],
-    gain: [1.04, 0.99, 0.97],
-    sat: 1.04
-  },
-  midnight: {
-    top: "#02040f",
-    mid: "#0b1c4a",
-    low: "#235a8a",
-    fog: "#13264f",
-    snow: "#cfdcf2",
-    key: "#c6dcff",
-    keyI: 1.3,
-    rim: "#7fc0ff",
-    rimI: 1.7,
-    sky: "#3b5ba6",
-    gnd: "#1e2c56",
-    stars: 1,
-    exp: 1.05,
-    lift: [0.002, 0.008, 0.022],
-    gain: [0.97, 1.0, 1.06],
-    sat: 1.04
-  }
-};
+import { MOODS } from "./moods.js";
+export { MOODS };
 const INDOOR = new Set(["hearth", "home", "studio"]);
 
 // Tonight's real moon: how far through its cycle it is, 0 new, 0.5 full.
@@ -1221,9 +1167,12 @@ export class Particles {
     }
     U.uWind.value = mode === "blizzard" ? 1.5 : indoor ? 0.08 : 0.35;
     if (mode === "off") return;
-    const petal = mode === "petals",
-      dust = indoor && !petal,
-      n = Math.round((mode === "blizzard" ? 2600 : petal ? 260 : dust ? 170 : 1300) * [0.35, 0.65, 1, 1.2][tier]),
+    const bits = mode === "confetti",
+      fly = mode === "fireflies",
+      gold = mode === "stardust",
+      petal = mode === "petals" || bits,
+      dust = fly || gold || (indoor && !petal),
+      n = Math.round((mode === "blizzard" ? 2600 : fly ? 420 : gold ? 420 : bits ? 460 : petal ? 260 : dust ? 170 : 1300) * [0.35, 0.65, 1, 1.2][tier]),
       g = new THREE.BufferGeometry(),
       a = new Float32Array(n * 3),
       b = new Float32Array(n * 2);
@@ -1241,10 +1190,10 @@ export class Particles {
       new THREE.ShaderMaterial({
         transparent: true,
         depthWrite: tier >= 2 && !dust,
-        defines: { PETAL: +petal, DUST: +dust },
+        defines: { PETAL: +petal, DUST: +dust, HUE: bits ? 1 : fly ? 2 : 0 },
         uniforms: {
           ...U,
-          uFall: { value: mode === "blizzard" ? 2.7 : petal ? 0.62 : dust ? -0.05 : 0.62 },
+          uFall: { value: mode === "blizzard" ? 2.7 : petal ? 0.62 : gold ? 0.32 : dust ? -0.05 : 0.62 },
           uBlow: { value: mode === "blizzard" ? 3 : 0 },
           uBhai: (this.bhai ||= { value: 0 }),
           uWord: (this.word ||= { value: null })
@@ -1255,7 +1204,7 @@ export class Particles {
         #if PETAL
         float s = .16 * (.7 + aR.x * .6);
         #elif DUST
-        float s = .05;
+        float s = HUE == 2 ? .13 : .05;
         #else
         float s = .048 * (.55 + aR.x);
         #endif
@@ -1265,8 +1214,14 @@ export class Particles {
           /* glsl */ `varying float vA, vS; varying vec2 vR; uniform vec3 uSkyCol, uKeyCol; uniform float uBhai; uniform sampler2D uWord; void main(){ vec2 q = gl_PointCoord * 2. - 1.; float a, t = uTime * (1. + vR.y * 1.5) + vR.x * 30.;
         #if PETAL
         float c = cos(t), s = sin(t); q = mat2(c, -s, s, c) * q; float f = .3 + .7 * abs(cos(t * .8)); a = sst(.12, 0., length(vec2(q.x * (1.2 + q.y * .35), q.y / f)) - .7); vec3 k = mix(vec3(1., .33, .03), vec3(1., .68, .10), vR.x) * (.7 + .8 * f);
+        #if HUE == 1
+        k = clamp(abs(mod(vR.x * 6. + vec3(0., 4., 2.), 6.) - 3.) - 1., .06, 1.) * (.6 + .7 * f);
+        #endif
         #elif DUST
         a = pow(max(0., 1. - length(q)), 2.) * (.4 + .6 * sin(t)); vec3 k = vec3(1., .72, .38) * 1.8;
+        #if HUE == 2
+        k = vec3(.72, 1., .22) * 3.; a *= .3 + 1.4 * pow(.5 + .5 * sin(uTime * (.8 + vR.y) + vR.x * 50.), 3.);
+        #endif
         #else
         a = sst(1., mix(.25, .75, vS), length(q)); vec3 k = (uSkyCol * 1.1 + uKeyCol * .7 + .12) * 1.15; if (uBhai > .5) { a = texture2D(uWord, vec2(gl_PointCoord.x, 1. - gl_PointCoord.y)).a; k *= 1.6; }
         #endif

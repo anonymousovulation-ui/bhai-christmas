@@ -1,7 +1,7 @@
 import cfg from "./config.json";
 import { store } from "./store.js";
 import { local } from "./local.js";
-import { cleanConfig, MAX_WORDS } from "./data.js";
+import { cleanConfig, baseMood, THEMES, MAX_WORDS } from "./data.js";
 const meta = document.querySelector('meta[name="bhai-api"]')?.content; // set only by the local test server
 const url = meta ?? cfg.supabaseUrl,
   key = cfg.publishableKey;
@@ -51,6 +51,9 @@ const call = async (slug, fn, args, o) =>
   slug === "sample" || !online ? (await wait(slug === "sample" ? 0 : 120), local[fn](args)) : rpc(fn, args, o);
 const tidy = (t) => {
   if (t) {
+    // Newer moods travel inside the tree's settings, next to the older mood they're closest to.
+    const m = t.config?.mood;
+    if (m && THEMES.some((x) => x.id === m) && baseMood(m) === baseMood(t.theme)) t.theme = m;
     t.config = cleanConfig(t.theme, t.config);
     t.gifts ||= [];
     t.seasons ||= [];
@@ -73,8 +76,8 @@ export const api = {
         p_slug: p.slug,
         p_display_name: p.name,
         p_greeting: p.greeting,
-        p_theme: p.theme,
-        p_config: p.config
+        p_theme: baseMood(p.theme),
+        p_config: { ...p.config, mood: p.theme }
       })
     ),
   async tree(p_slug) {
@@ -115,8 +118,8 @@ export const api = {
         p_owner_code: k,
         p_display_name: t.display_name,
         p_greeting: t.greeting,
-        p_theme: t.theme,
-        p_config: t.config
+        p_theme: baseMood(t.theme),
+        p_config: { ...t.config, mood: t.theme }
       },
       { retry: 1 }
     ),

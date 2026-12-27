@@ -136,9 +136,26 @@ export class Stage {
       c.uExp.value = m.exp;
     } else this.r.toneMappingExposure = m.exp * 1.1;
     U.uLights.value = this.tree.lightsOn ? 1 : 0;
-    this.env.fill.color.copy(this.tree.glow);
-    U.uGlowK.value = this.tree.lightsOn ? 1.5 : 0.05;
+    this.relight();
     this.dirty();
+  }
+  relight() {
+    this.env.fill.color.copy(this.tree.glow);
+    U.uGlowK.value = this.tree.lit ? 1.5 : 0.05;
+  }
+  // LED strips: "tint" for colours and behaviour, otherwise their path or bulbs changed too.
+  setStrips(list, tint) {
+    tint ? this.tree.tintStrips(list) : this.tree.setStrips(list);
+    this.relight();
+    clearTimeout(this.lt);
+    this.lt = setTimeout(() => this.dirty(), 500);
+  }
+  // A drum beat, for the lights that dance.
+  beat() {
+    if (U.uBeat.value > 0.6) return;
+    U.uBeat.value = 1;
+    U.uBeatN.value = (U.uBeatN.value + 1) % 64;
+    this.beatAt = this.time || 0;
   }
   setGifts(list) {
     this.giftList = list;
@@ -387,11 +404,13 @@ export class Stage {
   async midnight() {
     // 25 December, 00:00
     this.on.sfx?.("midnight");
-    U.uLights.value = 0;
+    const main = this.tree.lightsOn ? 1 : 0;
+    U.uLights.value = U.uStrips.value = 0;
     await this.tween(1.3, () => {});
     this.flash = 0;
     await this.tween(0.8, (t) => {
-      U.uLights.value = t * 1.7;
+      U.uLights.value = t * 1.7 * main;
+      U.uStrips.value = t * 1.5;
       this.flash = 0.3 * Math.sin(t * Math.PI);
     });
     this.jingle(1.2);
@@ -411,7 +430,8 @@ export class Stage {
         i * 420 + Math.random() * 200
       );
     this.tween(5, (t) => {
-      U.uLights.value = lerp(1.7, 1, t);
+      U.uLights.value = lerp(1.7, 1, t) * main;
+      U.uStrips.value = lerp(1.5, 1, t);
     });
   }
   /* ---- touch ---- */
@@ -770,6 +790,11 @@ export class Stage {
     }
     this.party = damp(this.party, this.partyOn ? 1 : 0, 3, dt);
     U.uParty.value = this.party;
+    U.uBeat.value *= Math.exp(-4.6 * dt);
+    if (t - (this.beatAt ?? -9) > 1.6) {
+      this.beat(); // no music: keep a slow time of their own
+      this.beatAt = t - 0.7;
+    }
     if (this.partyOn) {
       this.tTh += dt * 1.1;
       this.partyAt += dt;

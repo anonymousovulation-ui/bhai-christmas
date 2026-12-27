@@ -156,7 +156,8 @@ export default async function (page, { alive }) {
     );
   function songs() {
     const { v, list } = all(),
-      first = list.some((s) => s.id === v.first && !s.o.off) ? v.first : list.find((s) => !s.o.off)?.id;
+      on = (id) => list.some((s) => s.id === id && !s.o.off),
+      first = on(v.first) ? v.first : on("balle") ? "balle" : list.find((s) => !s.o.off)?.id;
     songsBox.replaceChildren(
       ...list.map((s) => {
         const name = s.o.name || s.made;
@@ -229,7 +230,7 @@ export default async function (page, { alive }) {
         tape && h("div", { cls: "pair" }, field("Start at", a), field("Stop at", z)),
         tape && h("p", { cls: "soft" }, "Leave both empty to play the whole song."),
         toggle("In the site’s music menu", null, !o.off, (v) => (o.off = !v)),
-        toggle("Play this one first", "For people who haven’t picked a tune yet", first, (v) => (first = v)),
+        toggle("Play this one first", "It plays once when the site opens, then the others follow", first, (v) => (first = v)),
         go,
         del
       ].filter(Boolean)

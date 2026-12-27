@@ -17,9 +17,21 @@ const T = {
   webp: "image/webp",
   png: "image/png",
   m4a: "audio/mp4",
+  wav: "audio/wav",
   jpg: "image/jpeg",
   webmanifest: "application/manifest+json",
   json: "application/json"
+};
+// Sound files are asked for in pieces, so a player can jump to any point.
+const part = (req, res, b, type) => {
+  const m = (req.headers.range || "").match(/bytes=(\d+)-(\d*)/);
+  res.setHeader("Accept-Ranges", "bytes");
+  const go = (code, x) => (res.writeHead(code, { "content-type": type, "content-length": x.length }), res.end(x));
+  if (!m) return go(200, b);
+  const from = +m[1],
+    to = m[2] ? +m[2] : b.length - 1;
+  res.setHeader("Content-Range", `bytes ${from}-${to}/${b.length}`);
+  return go(206, b.subarray(from, to + 1));
 };
 export async function serve(port = 3000, { legacySeed } = {}) {
   const D = await openDb({ seed: legacySeed });
@@ -72,13 +84,7 @@ export async function serve(port = 3000, { legacySeed } = {}) {
       if (u.pathname.startsWith("/u/")) {
         const f = files.get(u.pathname.slice(3));
         if (!f) return send(res, 404, "not found");
-        const m = (req.headers.range || "").match(/bytes=(\d+)-(\d*)/);
-        res.setHeader("Accept-Ranges", "bytes");
-        if (!m) return send(res, 200, f[0], f[1]);
-        const a = +m[1],
-          b = m[2] ? +m[2] : f[0].length - 1;
-        res.setHeader("Content-Range", `bytes ${a}-${b}/${f[0].length}`);
-        return send(res, 206, f[0].subarray(a, b + 1), f[1]);
+        return part(req, res, f[0], f[1]);
       }
       if (u.pathname === "/admin") return send(res, 200, meta(fs.readFileSync(pub + "/admin.html", "utf8")), "text/html");
       const q = { query: Object.fromEntries(u.searchParams), headers: req.headers },
@@ -94,6 +100,7 @@ export async function serve(port = 3000, { legacySeed } = {}) {
       const f = path.join(pub, path.normalize(u.pathname));
       if (f.startsWith(pub) && fs.existsSync(f) && fs.statSync(f).isFile()) {
         let b = fs.readFileSync(f);
+        if (/\.(m4a|wav)$/.test(f)) return part(req, res, b, T[f.split(".").pop()]);
         if (/\.(js|css|html)$/.test(f) && /br/.test(req.headers["accept-encoding"] || "")) {
           b = zlib.brotliCompressSync(b, { params: { [zlib.constants.BROTLI_PARAM_QUALITY]: 5 } });
           res.setHeader("Content-Encoding", "br");

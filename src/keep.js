@@ -802,8 +802,8 @@ export function menu() {
   const vol = h("input", { type: "range", min: "0", max: "1", step: "0.05", "aria-label": "Volume" });
   vol.value = audio.vol;
   vol.addEventListener("input", () => audio.setVol(+vol.value));
-  const mus = toggle("Music", "A tune is about 0.3 MB. The song streams, about 4 MB.", audio.playing, (v) => {
-    v ? audio.play() : audio.stop();
+  const mus = toggle("Music", "One song to start, then the quieter tunes", audio.playing, (v) => {
+    audio.choose(v);
     A.icons();
   });
   sheet({
@@ -835,10 +835,10 @@ export function menu() {
         { style: "display:grid;gap:12px" },
         h("h3", {}, "Sound"),
         mus,
-        chips(tracks, audio.track, (v) => {
+        chips([{ id: "mix", name: "All of them" }, ...tracks], audio.mix ? "mix" : audio.track, (v) => {
           audio.setTrack(v);
           if (!audio.playing) {
-            audio.play();
+            audio.choose(true);
             mus.setAttribute("aria-checked", "true");
             A.icons();
           }
