@@ -90,7 +90,7 @@ export async function serve(port = 3000, { legacySeed } = {}) {
         return part(req, res, f[0], f[1]);
       }
       if (u.pathname === "/admin") return send(res, 200, meta(fs.readFileSync(pub + "/admin.html", "utf8")), "text/html");
-      if (/^\/(what-to-write|privacy)$/.test(u.pathname)) return send(res, 200, fs.readFileSync(pub + u.pathname + ".html"), "text/html");
+      if (/^\/(what-to-write|terms|terms\/full)$/.test(u.pathname)) return send(res, 200, fs.readFileSync(pub + u.pathname + ".html"), "text/html");
       const q = { query: Object.fromEntries(u.searchParams), headers: req.headers },
         m = u.pathname.match(/^\/t\/([^/]+)\/?$/);
       if (m) {

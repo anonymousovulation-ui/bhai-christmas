@@ -837,7 +837,7 @@ export function menu() {
         }),
         item(`Secrets, ${n} of ${N} found`, null, "star", secrets),
         $("#about") && item("How BHAI works", "The steps, and a few questions answered", "eye", about),
-        item("Privacy", "What’s kept, and who can read it", "lock", () => window.open("/privacy", "_blank", "noopener"))
+        item("Terms & Conditions", null, "pen", () => window.open("/terms", "_blank", "noopener"))
       ),
       h(
         "div",

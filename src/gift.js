@@ -414,7 +414,6 @@ function letterStep() {
           keep();
         }),
         more,
-        !isSample() && h("a", { cls: "fine", href: "/privacy", target: "_blank" }, "Privacy"),
         go
       )
     )

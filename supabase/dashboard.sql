@@ -514,7 +514,7 @@ begin
   when 'trees' then return private.admin_trees(left(a ->> 'q', 40), a ->> 'sort', (a ->> 'skip')::int);
   when 'letters' then return private.admin_letters(left(a ->> 'q', 40), a ->> 'show', (a ->> 'skip')::int, me.role = 'owner');
   when 'letter' then
-    -- Owners can read any letter. The site says so on /privacy. Reading one here never marks it as opened.
+    -- Owners can read any letter. The site says so in its terms. Reading one here never marks it as opened.
     select * into g from public.gifts where id = (a ->> 'id')::uuid;
     if not found then raise exception 'That letter is no longer there.'; end if;
     select * into t from public.trees where id = g.tree_id;
