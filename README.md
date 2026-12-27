@@ -75,7 +75,7 @@ Until that file has been run, the site works as normal and `/admin` says it isn'
 
 - The first person gets in with a one-time code: `select private.invite('Your name', 'owner');` in Supabase's SQL editor.
 - Roles: **viewer** looks, **editor** also changes the site, **owner** also handles people, backups and new tree keys.
-- Owners can read every letter. The site says so where letters are written and in the menu; keep those lines if you change the wording. Editors can read only reported letters, and viewers none.
+- Owners can read every letter. The site says so once, on `/privacy`, linked from the menu and from where letters are written. Keep that page true if access changes. Editors can read only reported letters, and viewers none.
 - Visits are counted with a fingerprint that changes every day. No names or addresses are stored.
 - The settings reach visitors through `/api/site`. Added stamps and songs are kept in Supabase storage and served from `/u/`.
 - If you re-run `upgrade_2027.sql`, run `dashboard.sql` again after it.

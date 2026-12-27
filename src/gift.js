@@ -414,7 +414,7 @@ function letterStep() {
           keep();
         }),
         more,
-        !isSample() && h("p", { cls: "fine" }, "BHAI’s owner can read letters, to deal with threats or someone in danger."),
+        !isSample() && h("a", { cls: "fine", href: "/privacy", target: "_blank" }, "Privacy"),
         go
       )
     )
@@ -607,7 +607,7 @@ export function tapGift(id) {
                 {},
                 g.is_opened
                   ? `${A.tree.display_name} has opened this one.`
-                  : `Only ${A.tree.display_name} can open this.`
+                  : `Waiting for ${A.tree.display_name} to open it.`
               )
             : h(
                 "p",
@@ -948,7 +948,7 @@ export async function giftList() {
                 ? `${plural(un, "letter")} still sealed.`
                 : "Every letter is open. They stay here for good."
               : `They open together at midnight, 25 December ${s}.`
-            : `Only ${A.tree.display_name} can open these.`
+            : `Gifts left for ${A.tree.display_name}.`
       ),
       A.owner && seen && L.length > 1
         ? h(

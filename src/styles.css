@@ -2173,6 +2173,14 @@ body:has(.letter.on) #ui .dock {
   opacity: 0;
 }
 
+a.fine {
+  justify-self: start;
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
 .fine {
   font-size: 14px;
   line-height: 1.35;

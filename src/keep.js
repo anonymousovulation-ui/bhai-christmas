@@ -656,7 +656,7 @@ export function rings(sel) {
                 }
               });
             })
-          : h("p", { cls: "soft" }, `Only ${t.display_name} can go back and read past letters.`),
+          : h("p", { cls: "soft" }, `Past letters are kept in ${possessive(t.display_name)} tree.`),
       A.owner && y.gifts && y.is_revealed && btn("alt wide", `Read the letters from ${on}`, () => readAll(on))
     );
   };
@@ -836,7 +836,8 @@ export function menu() {
           A.go.tree("sample");
         }),
         item(`Secrets, ${n} of ${N} found`, null, "star", secrets),
-        $("#about") && item("How BHAI works", "The steps, and a few questions answered", "eye", about)
+        $("#about") && item("How BHAI works", "The steps, and a few questions answered", "eye", about),
+        item("Privacy", "What’s kept, and who can read it", "lock", () => window.open("/privacy", "_blank", "noopener"))
       ),
       h(
         "div",
