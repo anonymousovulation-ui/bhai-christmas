@@ -2460,3 +2460,87 @@ body:has(.letter.on) #ui .dock {
 .body {
   scroll-padding: 12px 0 72px;
 }
+
+/* small and short screens */
+.sheet:focus-visible {
+  outline: none; /* the panel takes focus for screen readers; the ring belongs on its buttons */
+}
+@media (max-width: 359px) {
+  .row > * {
+    min-width: 0;
+  }
+  .row .cta svg,
+  .row .alt svg {
+    display: none; /* the words need the room */
+  }
+  .row {
+    gap: 8px;
+  }
+  .row .cta,
+  .row .alt {
+    padding-inline: 8px;
+    font-size: 15px;
+    gap: 6px;
+  }
+}
+@media (max-height: 700px) and (max-width: 899px) {
+  .turn {
+    top: calc(72px + var(--st));
+  }
+}
+@media (max-height: 480px) and (max-width: 899px) {
+  .dock h1,
+  .dock h1.name {
+    font-size: 30px;
+  }
+  .dock .say.two {
+    display: none;
+  }
+}
+.stamps .stamp {
+  grid-template-rows: auto minmax(2.3em, auto); /* two lines, so one-line names don't push their stamp down */
+}
+/* the postmark stays off the name and the date */
+.lhead .sp .pm {
+  left: -12px;
+}
+@media (max-width: 359px) {
+  .lhead h2 {
+    font-size: 23px;
+  }
+  .after .row .cta,
+  .after .row .alt {
+    font-size: 14px;
+    padding-inline: 14px;
+  }
+}
+/* year cards scroll when the screen is short, and shrink to fit it */
+.rc-face {
+  overflow-y: auto;
+  justify-content: safe center;
+}
+@media (max-height: 480px) {
+  .rc-face {
+    padding: calc(48px + var(--st)) 26px calc(24px + var(--sb));
+    gap: 8px;
+  }
+  .rc-face h2 {
+    font-size: 30px;
+  }
+  .rc-big {
+    font-size: 96px;
+  }
+  .rc-big.s {
+    font-size: 72px;
+  }
+  .rc-stamp {
+    width: 120px;
+  }
+  .rc-sum {
+    grid-template-columns: 1fr 1fr;
+    font-size: 18px;
+  }
+  .rc-sum b {
+    font-size: 32px;
+  }
+}

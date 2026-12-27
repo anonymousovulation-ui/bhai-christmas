@@ -17,6 +17,8 @@ export function h(tag, a = {}, ...kids) {
   for (const c of kids.flat(9)) if (c != null && c !== false) e.append(c);
   return e;
 }
+// Swap what's inside. Like h(), it skips what isn't there; replaceChildren() would print the word "false".
+export const fill = (e, ...kids) => e.replaceChildren(...h("div", {}, kids).childNodes);
 const P = {
   sound: '<path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.500z"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.500a8 8 0 0 1 0 11"/>',
   mute: '<path d="M4 9.500v5h3.500L12 18.500v-13L7.5 9.500z"/><path d="M16 9.500l5 5M21 9.500l-5 5"/>',

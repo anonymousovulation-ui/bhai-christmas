@@ -24,7 +24,7 @@ import {
   egg
 } from "./app.js";
 import { THEMES, defaultConfig } from "./data.js";
-import {
+import { fill,
   $,
   h,
   btn,
@@ -272,7 +272,7 @@ export function keySheet(first) {
       autocomplete: "off",
       autocapitalize: "none",
       maxlength: "72",
-      placeholder: "Something you’ll still know next year"
+      placeholder: "Something you’ll remember"
     }),
     set = btn("alt wide", t.has_password ? "Change my password" : "Set my password", () =>
       busy(set, async () => {
@@ -629,7 +629,8 @@ export function rings(sel) {
         )
       )
     );
-    info.replaceChildren(
+    fill(
+      info,
       h(
         "p",
         {},
@@ -657,7 +658,7 @@ export function rings(sel) {
               });
             })
           : h("p", { cls: "soft" }, `Past letters are kept in ${possessive(t.display_name)} tree.`),
-      A.owner && y.gifts && y.is_revealed && btn("alt wide", `Read the letters from ${on}`, () => readAll(on))
+      A.owner && y.gifts > 0 && y.is_revealed && btn("alt wide", `Read the letters from ${on}`, () => readAll(on))
     );
   };
   cv.addEventListener("click", (e) => {
@@ -677,7 +678,7 @@ export function rings(sel) {
       h("div", { cls: "slice" }, cv),
       yr,
       info,
-      later.length &&
+      later.length > 0 &&
         h(
           "p",
           { cls: "soft" },
@@ -821,6 +822,7 @@ export function menu() {
         "div",
         { cls: "list" },
         A.owner && !isSample() && item("My key", "The one thing to save before next year", "key", () => keySheet()),
+        A.owner && !isSample() && item("Share my tree", null, "share", () => share()),
         !A.owner && item("Open my tree", null, "key", () => login()),
         A.owner &&
           !isSample() &&

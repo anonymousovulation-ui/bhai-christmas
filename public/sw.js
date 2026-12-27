@@ -1,6 +1,6 @@
 // Keeps the site opening instantly, and offline. Pages come from the network
 // first, so an update is never stuck behind an old copy.
-const V = "bhai-3bd862ea", SHELL = ["/","/a/main-2GZBJLR2.js","/a/chunk-DC7A7LNV.js","/a/chunk-RZ4FSUBN.js","/a/chunk-TIO644MN.js","/a/chunk-CRSVSULQ.js","/a/chunk-HNLEK7JM.js","/a/styles-CAIHPJTJ.css","/icon.png","/f/anek.woff2","/f/rozha.woff2","/f/kalam.woff2"];
+const V = "bhai-a88cf4ff", SHELL = ["/","/a/main-DPVNHFV7.js","/a/chunk-F3BZAETY.js","/a/chunk-26TDOJWC.js","/a/chunk-UFVDQPHZ.js","/a/chunk-XHQWP7WL.js","/a/chunk-HNLEK7JM.js","/a/styles-EDU4Q36E.css","/icon.png","/f/anek.woff2","/f/rozha.woff2","/f/kalam.woff2"];
 self.addEventListener("install", (e) => e.waitUntil(caches.open(V).then((c) => Promise.allSettled(SHELL.map((u) => c.add(u)))).then(() => self.skipWaiting())));
 self.addEventListener("activate", (e) => e.waitUntil(caches.keys().then((k) => Promise.all(k.filter((x) => x !== V && x !== "bhai-media").map((x) => caches.delete(x)))).then(() => self.clients.claim())));
 self.addEventListener("fetch", (e) => {

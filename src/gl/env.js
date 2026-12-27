@@ -63,7 +63,7 @@ function sky(m, o) {
         float cloud = sst(.5, .82, cl) * sst(.02, .3, h) * (1. - uAur * .8); c = mix(c, mix(uLow, uMid, .35 + up) * 1.05, cloud * .42);
         // Stars, each with its own colour and flicker.
         vec3 sd = raw * 130., id = floor(sd); vec3 r = fract(sin(vec3(dot(id, vec3(12.98, 78.23, 37.7)), dot(id, vec3(39.3, 11.1, 83.1)), dot(id, vec3(73.1, 52.2, 9.1)))) * 43758.5);
-        float st = sst(.24, .0, length(fract(sd) - .5 - (r - .5) * .5)) * step(.955, r.x) * (.4 + .6 * sin(uTime * (1. + r.y * 3.) + r.z * 40.)) * sst(.02, .3, h) * (1. - cloud);
+        float st = sst(.24, .0, length(fract(sd) - .5 - (r - .5) * .5)) * step(.955, r.x) * max(0., .5 + .5 * sin(uTime * (1. + r.y * 3.) + r.z * 40.)) * sst(.02, .3, h) * (1. - cloud);
         c += st * uStars * mix(vec3(1., .82, .62), vec3(.7, .84, 1.), r.y) * 2.2;
         // The moon, lit exactly as much as it is tonight.
         vec3 mx = normalize(cross(vec3(0., 1., 0.), uMoon)), my = cross(uMoon, mx); vec2 q = vec2(dot(raw, mx), dot(raw, my)) / .021; float rr = dot(q, q);
