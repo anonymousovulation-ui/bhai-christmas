@@ -30,7 +30,8 @@ export default async function handler(req, res) {
     res.writeHead(302, { Location: "/#/" + slug });
     return res.end();
   }
-  let t = null;
+  let t = null,
+    asked = false;
   try {
     const r = await fetch(API + "/rest/v1/rpc/get_public_tree", {
       method: "POST",
@@ -38,7 +39,10 @@ export default async function handler(req, res) {
       body: JSON.stringify({ p_slug: slug }),
       signal: AbortSignal.timeout(4500)
     });
-    if (r.ok) t = await r.json();
+    if (r.ok) {
+      t = await r.json();
+      asked = true;
+    }
   } catch {}
   if (t?.display_name) {
     const n = t.display_name,
@@ -60,10 +64,17 @@ export default async function handler(req, res) {
           `<script type="application/json" id="tree-data">${JSON.stringify({ ...t, asked: slug, server_now: undefined }).replace(/</g, "\\u003c")}</script>`
       );
   }
+  // Someone's own page: none of the home page's words or search markup, and its own address in previews.
+  html = html
+    .replace(/<link rel="canonical"[^>]*>\s*/, "")
+    .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/g, "")
+    .replace(/<main id="about">[\s\S]*?<\/main>/, () => (t?.display_name ? `<main id="about"><h1>${esc(t.display_name + (/s$/i.test(t.display_name) ? "’" : "’s"))} tree</h1></main>` : ""))
+    .replace(/(property="og:url"\s+content=")[^"]*/, (_, a) => a + origin + "/t/" + slug);
   html = html.split("https://bhai-christmas.vercel.app/").join(origin + "/");
   res.setHeader("Content-Type", "text/html; charset=utf-8");
-  res.setHeader("X-Robots-Tag", "noindex"); // people's trees stay out of search engines
+  res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive"); // people's trees stay out of search engines
   res.setHeader("Cache-Control", t ? "public, max-age=0, s-maxage=30, stale-while-revalidate=120" : "no-store");
-  res.statusCode = 200;
+  // A tree that isn't there says so properly. If the database couldn't be asked, that isn't known.
+  res.statusCode = asked && !t && !/^(sample|demo)$/.test(slug) ? 404 : 200;
   res.end(html);
 }

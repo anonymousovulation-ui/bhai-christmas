@@ -23,6 +23,8 @@ import {
   h,
   btn,
   icon,
+  item,
+  sheetOpen,
   icoBtn,
   sheet,
   dismiss,
@@ -975,10 +977,11 @@ export async function giftList() {
                 )
               )
             )
-      )
+      ),
+      A.owner ? item("Bin", "Letters you moved out. Kept for 30 days.", "trash", binList) : ""
     );
   };
-  const row = (g) =>
+  const row = (g) => [
     h(
       "div",
       { cls: "gift" },
@@ -1006,7 +1009,19 @@ export async function giftList() {
                 : "Sealed, " + fmt(g.created_at, { day: "numeric", month: "short" })
         )
       ),
-      A.owner && icoBtn(`Remove the gift from ${whoFrom(g)}`, "trash", () => remove(g)),
+      A.owner &&
+        Object.assign(
+          icoBtn(`More for the letter from ${whoFrom(g)}`, "dots", (e) => {
+            const b = e.currentTarget,
+              m = b.closest(".gift").nextElementSibling,
+              on = m.hidden;
+            S.body.querySelectorAll(".gift-more").forEach((x) => (x.hidden = true));
+            S.body.querySelectorAll(".gift [aria-expanded]").forEach((x) => x.setAttribute("aria-expanded", "false"));
+            m.hidden = !on;
+            b.setAttribute("aria-expanded", String(on));
+          }),
+          { ariaExpanded: "false" }
+        ),
       h(
         "button",
         {
@@ -1019,38 +1034,121 @@ export async function giftList() {
         },
         A.owner && seen ? (g.is_opened ? "Read" : "Open") : "Look"
       )
+    ),
+    A.owner &&
+      h(
+        "div",
+        { cls: "gift-more", hidden: true },
+        h("button", { type: "button", cls: "binit", onclick: () => toBin(g) }, icon("trash"), "Delete")
+      )
+  ];
+  S.redraw = draw;
+  draw();
+}
+/* ---------- The Bin ---------- */
+const letterName = (g) => `Letter from ${whoFrom(g)} · ${g.season || A.season}`;
+function toBin(g) {
+  const go = btn("alt wide danger", "Move to Bin", () =>
+    busy(go, async () => {
+      try {
+        await api.remove(A.tree.slug, A.key, g.id);
+      } catch (e) {
+        return fail(e);
+      }
+      A.tree.gifts = A.tree.gifts.filter((x) => x.id !== g.id);
+      changed();
+      giftList();
+      toast("Moved to Bin", { ms: 10000, action: ["Undo", () => putBack(g)] });
+    })
+  );
+  sheet({
+    title: "Move to Bin?",
+    body: [
+      h("p", {}, `Move “${letterName(g)}” to Bin? You can restore it for 30 days.`),
+      btn("cta wide", "Keep letter", giftList),
+      go
+    ]
+  });
+}
+const changed = () => {
+  A.stage?.setGifts(A.tree.gifts);
+  A.dock();
+};
+async function putBack(g) {
+  try {
+    await api.restore(A.tree.slug, A.key, g.id);
+  } catch (e) {
+    return fail(e);
+  }
+  if ((g.season || A.season) === A.season && !A.tree.gifts.some((x) => x.id === g.id)) {
+    A.tree.gifts.push(g);
+    A.tree.gifts.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
+    changed();
+  }
+  if (sheetOpen()?.redraw) sheetOpen().redraw();
+  toast("Restored. It’s back under the tree.");
+}
+export async function binList() {
+  const S = sheet({ title: "Bin", size: "full", back: giftList, body: h("p", { cls: "soft" }, "Looking…") });
+  let L = [];
+  const days = (g) => Math.max(1, Math.ceil((Date.parse(g.gone_at) - now()) / 864e5));
+  const draw = () =>
+    S.body.replaceChildren(
+      h("p", { cls: "soft" }, L.length ? "Letters stay here for 30 days, then they’re gone for good." : "The Bin is empty."),
+      ...L.map((g) =>
+        h(
+          "div",
+          { cls: "binned" },
+          h("b", {}, letterName(g)),
+          h("small", {}, g.preview || "Not opened", h("br"), `Gone for good in ${plural(days(g), "day")}`),
+          h(
+            "div",
+            { cls: "row" },
+            btn("mini", "Restore", async (e) => {
+              await busy(e.currentTarget, () => putBack(g));
+              load();
+            }),
+            btn("mini danger", "Delete forever", () => forever(g))
+          )
+        )
+      )
     );
-  const remove = async (g) => {
-    const i = A.tree.gifts.indexOf(g);
-    A.tree.gifts.splice(i, 1);
-    draw();
-    A.stage?.setGifts(A.tree.gifts);
+  const load = async () => {
     try {
-      await api.remove(A.tree.slug, A.key, g.id);
-      toast("Removed. It’s gone for good in 30 days.", {
-        action: [
-          "Put it back",
-          async () => {
-            try {
-              await api.restore(A.tree.slug, A.key, g.id);
-              A.tree.gifts.splice(i, 0, g);
-              draw();
-              A.stage?.setGifts(A.tree.gifts);
-              A.dock();
-            } catch (e) {
-              fail(e);
-            }
-          }
-        ]
-      });
-      A.dock();
-    } catch (e) {
-      A.tree.gifts.splice(i, 0, g);
+      L = (await api.bin(A.tree.slug, A.key)).gifts;
       draw();
-      fail(e);
+    } catch (e) {
+      S.body.replaceChildren(h("p", {}, e?.code === "old_db" ? "The Bin isn’t switched on yet. Nothing you delete is lost." : e?.message || "Couldn’t open the Bin."));
     }
   };
-  draw();
+  load();
+}
+function forever(g) {
+  const name = g.is_anonymous ? "" : g.sender_name,
+    say = name ? `Type ${name} or DELETE to go on.` : "Type DELETE to go on.",
+    box = h("input", { cls: "in", type: "text", autocomplete: "off", "aria-label": say }),
+    go = btn("alt wide danger", "Delete forever", () =>
+      busy(go, async () => {
+        try {
+          await api.forever(A.tree.slug, A.key, g.id, box.value);
+        } catch (e) {
+          return fail(e);
+        }
+        binList();
+        toast("Deleted for good.");
+      })
+    );
+  const fits = () => {
+    const v = box.value.trim().toLowerCase();
+    go.disabled = !(v === "delete" || (name && v === name.trim().toLowerCase()));
+  };
+  box.addEventListener("input", fits);
+  fits();
+  sheet({
+    title: "Delete forever?",
+    back: binList,
+    body: [h("p", {}, `“${letterName(g)}” can’t be restored after this.`), h("p", { cls: "soft" }, say), box, btn("cta wide", "Keep letter", binList), go]
+  });
 }
 export async function readAll(season = A.season) {
   const S = sheet({

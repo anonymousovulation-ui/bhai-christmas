@@ -29,6 +29,9 @@ const P = {
   photo: '<path d="M4 8h4l1.5-2.500h5L16 8h4v11H4z"/><circle cx="12" cy="13" r="3.2"/>',
   brush: '<path d="M14.5 5.500L19 10l-7.5 7.5-4.5-4.500zM7 13c-2.5.5-2 4-4 5.5 3 1.5 7 .5 8.5-1.5"/>',
   key: '<circle cx="8" cy="15.5" r="4"/><path d="M11 12.500L20 3.500M16.5 7l3 3"/>',
+  left: '<path d="M14.500 6l-6 6 6 6"/>',
+  right: '<path d="M9.500 6l6 6-6 6"/>',
+  dots: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
   plus: '<path d="M12 5v14M5 12h14"/>',
   undo: '<path d="M4 9h10a5.5 5.5 0 0 1 0 11H9M8 5L4 9l4 4"/>',
   pen: '<path d="M4 20l1-4.500L16 4.5 19.5 8 8.5 19z"/>',
@@ -182,6 +185,25 @@ export function onPop(route) {
 }
 
 let cur = null;
+/* While a sheet that owns the screen, or a letter, is open, nothing behind it can be reached,
+   by finger, keyboard or screen reader. A sheet that covers the whole phone also rests the 3D. */
+const seal = () => {
+  const letter = $("#letter-root")?.querySelector(".letter");
+  const ui = $("#ui");
+  if (ui) ui.inert = !!letter || (!!cur && cur.modal);
+  const S = $("#sheet-root");
+  if (S) S.inert = !!letter;
+};
+queueMicrotask(() => {
+  const L = $("#letter-root");
+  if (L) new MutationObserver(seal).observe(L, { childList: true });
+});
+let coverT;
+const cover = (on) => {
+  clearTimeout(coverT);
+  if (on) coverT = setTimeout(() => cur?.full && innerWidth < 900 && document.body.classList.add("covered"), 620);
+  else document.body.classList.remove("covered");
+};
 const root = () => $("#sheet-root");
 export const sheetOpen = () => cur;
 export function sheet({
@@ -239,6 +261,8 @@ export function sheet({
     head,
     focusBack,
     onclose,
+    modal: !half,
+    full: size === "full",
     kill(fast) {
       el.classList.remove("on");
       veil.classList.remove("on");
@@ -255,6 +279,8 @@ export function sheet({
       S.kill();
       if (cur === S) {
         cur = null;
+        cover(false);
+        seal();
         document.body.classList.remove("has-half");
         onsize?.(0, 0);
       }
@@ -262,6 +288,9 @@ export function sheet({
       focusBack?.focus?.({ preventScroll: true });
     }
   });
+  cover(S.full);
+  if (!S.full) cover(false);
+  seal();
   const layer = () => S.close();
   if (prev) {
     prev.kill(true);
@@ -275,6 +304,17 @@ export function sheet({
     setTimeout(() => {
       if (cur === S && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
     }, 60);
+  if (!half)
+    el.addEventListener("keydown", (e) => {
+      if (e.key !== "Tab") return;
+      const f = [...el.querySelectorAll('button,a[href],input,textarea,select,summary,[tabindex="0"]')].filter((x) => !x.disabled && x.offsetParent),
+        a = document.activeElement;
+      if (!f.length) return;
+      if (e.shiftKey ? a === f[0] || a === el : a === f.at(-1)) {
+        e.preventDefault();
+        (e.shiftKey ? f.at(-1) : f[0]).focus();
+      }
+    });
   // Pull the top edge down to put the sheet away.
   let y0 = null,
     dy = 0,
@@ -285,6 +325,7 @@ export function sheet({
     dy = 0;
     t0 = performance.now();
     el.classList.add("drag");
+    cover(false);
     head.setPointerCapture(e.pointerId);
   });
   head.addEventListener("pointermove", (e) => {
@@ -298,6 +339,7 @@ export function sheet({
     el.classList.remove("drag");
     el.style.transform = "";
     if (dy > 110 || (dy > 30 && dy / (performance.now() - t0) > 0.55)) dismiss();
+    else cover(S.full);
   };
   head.addEventListener("pointerup", end);
   head.addEventListener("pointercancel", end);

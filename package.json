@@ -7,7 +7,7 @@
   "scripts": {
     "bundle": "node dev/bundle.mjs",
     "dev": "node dev/bundle.mjs && node dev/server.mjs",
-    "test": "node dev/test-sql.mjs && node dev/test-admin.mjs"
+    "test": "node dev/test-sql.mjs && node dev/test-admin.mjs && node dev/test-bin.mjs"
   },
   "devDependencies": {
     "@electric-sql/pglite": "^0.6.4",

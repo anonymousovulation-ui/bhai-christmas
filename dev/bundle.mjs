@@ -39,13 +39,21 @@ const need = new Set(),
   walk = (f) => {
     if (need.has(f)) return;
     need.add(f);
-    for (const i of r.metafile.outputs[f].imports) if (i.path && r.metafile.outputs[i.path] && (i.kind === "import-statement" || /stage/.test(r.metafile.outputs[i.path].entryPoint || ""))) walk(i.path);
+    for (const i of r.metafile.outputs[f].imports) if (i.path && r.metafile.outputs[i.path] && i.kind === "import-statement") walk(i.path);
   };
 walk(Object.keys(r.metafile.outputs).find((k) => /src\/main\.js$/.test(r.metafile.outputs[k].entryPoint || "")));
 const lean = [...need].map((f) => path.basename(f)).filter((f) => f.endsWith(".js")),
   chunks = lean.filter((f) => f !== js);
+const codes = JSON.parse(fs.readFileSync(root + "/src/verify.json", "utf8"));
 let html = fs
   .readFileSync(root + "/src/index.html", "utf8")
+  .replace("%VERIFY%", () =>
+    // Paste the codes from Search Console and Bing into src/verify.json, then bundle.
+    Object.entries({ "google-site-verification": codes.google, "msvalidate.01": codes.bing })
+      .filter(([, v]) => /^[\w-]+$/.test(v || ""))
+      .map(([k, v]) => `<meta name="${k}" content="${v}" />`)
+      .join("\n    ")
+  )
   .replace("%CSS%", "/a/" + css)
   .replace("%JS%", "/a/" + js)
   .replace("%PRELOAD%", chunks.map((c) => `<link rel="modulepreload" href="/a/${c}">`).join("\n"));

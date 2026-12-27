@@ -19,9 +19,10 @@ export async function openDb({ legacy = true, seed } = {}) {
   }
   const upgrade = movable(fs.readFileSync(here + "../supabase/upgrade_2027.sql", "utf8"));
   const dash = movable(fs.readFileSync(here + "../supabase/dashboard.sql", "utf8"));
+  const bin = movable(fs.readFileSync(here + "../supabase/bin.sql", "utf8"));
   const run = async () => {
     await db.exec(upgrade);
-    if (!process.env.NO_DASH) await db.exec(dash);
+    if (!process.env.NO_DASH) await db.exec(dash), await db.exec(bin);
   };
   let at = "";
   return {

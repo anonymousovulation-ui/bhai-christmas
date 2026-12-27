@@ -376,7 +376,7 @@ export const local = {
   owner_delete_gift({ p_slug, p_owner_code, p_gift_id }) {
     const t = own(p_slug, p_owner_code),
       i = t.gifts.findIndex((x) => x.id === p_gift_id);
-    if (i >= 0) (t.bin ||= []).push(...t.gifts.splice(i, 1));
+    if (i >= 0) (t.bin ||= []).push({ ...t.gifts.splice(i, 1)[0], deleted_at: now() });
     keep(t);
     return { ok: true };
   },
@@ -384,6 +384,28 @@ export const local = {
     const t = own(p_slug, p_owner_code),
       i = (t.bin || []).findIndex((x) => x.id === p_gift_id);
     if (i >= 0) t.gifts.push(...t.bin.splice(i, 1));
+    keep(t);
+    return { ok: true };
+  },
+  owner_bin({ p_slug, p_owner_code }) {
+    const t = own(p_slug, p_owner_code);
+    t.bin = (t.bin || []).filter((g) => now() - (g.deleted_at ||= now()) < 30 * 864e5);
+    keep(t);
+    return {
+      gifts: t.bin.map((g) => ({
+        ...pub(g),
+        gone_at: new Date(g.deleted_at + 30 * 864e5).toISOString(),
+        preview: g.is_opened && open(g.season) ? g.message.replace(/\s+/g, " ").slice(0, 90) : null
+      }))
+    };
+  },
+  owner_delete_forever({ p_slug, p_owner_code, p_gift_id, p_typed }) {
+    const t = own(p_slug, p_owner_code),
+      g = (t.bin || []).find((x) => x.id === p_gift_id),
+      s = String(p_typed || "").trim().toLowerCase();
+    if (!g) throw bad("That letter isn’t in the Bin.");
+    if (s !== "delete" && (g.is_anonymous || s !== g.sender_name.trim().toLowerCase())) throw bad("Type the sender’s name or DELETE to go on.");
+    t.bin = t.bin.filter((x) => x !== g);
     keep(t);
     return { ok: true };
   },

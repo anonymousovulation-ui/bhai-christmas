@@ -19,6 +19,9 @@ const T = {
   m4a: "audio/mp4",
   wav: "audio/wav",
   jpg: "image/jpeg",
+  svg: "image/svg+xml",
+  xml: "application/xml",
+  txt: "text/plain",
   webmanifest: "application/manifest+json",
   json: "application/json"
 };
@@ -87,6 +90,7 @@ export async function serve(port = 3000, { legacySeed } = {}) {
         return part(req, res, f[0], f[1]);
       }
       if (u.pathname === "/admin") return send(res, 200, meta(fs.readFileSync(pub + "/admin.html", "utf8")), "text/html");
+      if (u.pathname === "/what-to-write") return send(res, 200, fs.readFileSync(pub + "/what-to-write.html"), "text/html");
       const q = { query: Object.fromEntries(u.searchParams), headers: req.headers },
         m = u.pathname.match(/^\/t\/([^/]+)\/?$/);
       if (m) {

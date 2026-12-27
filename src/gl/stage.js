@@ -32,7 +32,9 @@ export function guessTier() {
   }
   return /intel|uhd|iris/.test(g) ? 2 : 3;
 }
-const DPR = [1, 1.3, 1.6, 2];
+const DPR = [1, 1.3, 1.5, 1.5];
+// Phones with little memory or few cores draw at one dot per pixel.
+export const modest = () => (navigator.deviceMemory || 9) <= 4 || (navigator.hardwareConcurrency || 9) <= 4;
 // [sharpness, coarseness of the lens blur]
 const RUNGS = [
   [1, 1],
@@ -44,16 +46,17 @@ const RUNGS = [
 ];
 
 export class Stage {
-  constructor(host, { stamps, tier, calm = false, on = {} }) {
+  constructor(host, { stamps, tier, calm = false, plain = false, on = {} }) {
     this.host = host;
     this.on = on;
     this.tools = { drawStamp };
     this.calm = calm;
+    this.plain = plain;
     this.tier = tier;
     const touch = (this.touch = matchMedia("(pointer: coarse)").matches);
     this.q = { tier, touch };
     const r = (this.r = new THREE.WebGLRenderer({
-      antialias: tier === 0,
+      antialias: tier === 0 && !plain,
       alpha: false,
       powerPreference: "high-performance",
       stencil: false
@@ -64,7 +67,8 @@ export class Stage {
     r.shadowMap.enabled = true;
     r.shadowMap.type = THREE.VSMShadowMap;
     r.shadowMap.autoUpdate = false;
-    r.domElement.setAttribute("aria-hidden", "true");
+    r.domElement.setAttribute("role", "img");
+    r.domElement.setAttribute("aria-label", "A 3D Christmas tree with lights, decorations and gifts under it. The gifts are also in the Gifts list.");
     host.appendChild(r.domElement);
     this.scene = new THREE.Scene();
     this.cam = new THREE.PerspectiveCamera(28, 1, 0.5, 90);
@@ -223,7 +227,7 @@ export class Stage {
     const w = this.host.clientWidth || innerWidth,
       h = this.host.clientHeight || innerHeight,
       cap = this.touch ? Math.sqrt([0.5, 0.8, 1.15, 1.45][this.tier] / ((w * h) / 1e6)) : 9,
-      d = Math.min(devicePixelRatio || 1, DPR[this.tier], Math.max(1, cap)) * this.scale;
+      d = Math.min(devicePixelRatio || 1, this.plain ? 1 : DPR[this.tier], Math.max(1, cap)) * this.scale;
     this.w = w;
     this.h = h;
     this.r.setPixelRatio(d);
@@ -651,6 +655,15 @@ export class Stage {
     return { angle: Math.round((Math.atan2(p.x, p.z) * 180) / Math.PI), height: this.tree.pctOf(p.y) };
   }
   /* ---- frame ---- */
+  // Build the shaders before the first frame anyone sees, without holding the page still for it.
+  async warm() {
+    if (!this.r.compileAsync) return;
+    if (!this.scene.environment) this.capture();
+    this.r.setRenderTarget(this.post?.main || null);
+    const done = this.r.compileAsync(this.scene, this.cam);
+    this.r.setRenderTarget(null);
+    await Promise.race([done, new Promise((r) => setTimeout(r, 4000))]).catch(() => {});
+  }
   start() {
     if (this.running) return;
     this.running = true;
@@ -663,7 +676,7 @@ export class Stage {
   loop() {
     if (!this.running) return;
     requestAnimationFrame(this.loop);
-    if (document.hidden) return;
+    if (document.hidden || document.body.classList.contains("covered")) return;
     const now = performance.now(),
       gap = now - this.last;
     // Screens that refresh 120 times a second would only make the phone hot. When even 45
@@ -820,6 +833,7 @@ export class Stage {
       this.tEl = damp(this.tEl, 0.15, 0.6, dt);
     this.decor.update(dt);
     this.env.update(t);
+    if (this.calm && this.env.w) this.env.w.visible = false; // less motion: no falling snow
     this.train.update(t, dt);
     this.santa.update(dt);
     U.uPx.value = this.pxH / (2 * Math.tan((c.fov * Math.PI) / 360));

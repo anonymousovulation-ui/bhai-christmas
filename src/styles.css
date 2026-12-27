@@ -28,6 +28,23 @@
   font-display: swap;
   unicode-range: U+0900-097F, U+1CD0-1CF9, U+200C-200D, U+20A8, U+20B9, U+25CC, U+A830-A839, U+A8E0-A8FF;
 }
+/* Shaped like the real fonts, so nothing moves when those arrive. */
+@font-face {
+  font-family: "Anek Fallback";
+  src: local("Arial"), local("Roboto");
+  size-adjust: 97.2%;
+  ascent-override: 92.6%;
+  descent-override: 20.6%;
+  line-gap-override: 0.0%;
+}
+@font-face {
+  font-family: "Rozha One Fallback";
+  src: local("Georgia"), local("Times New Roman"), local("Noto Serif");
+  size-adjust: 117.9%;
+  ascent-override: 84.6%;
+  descent-override: 35.8%;
+  line-gap-override: 0.0%;
+}
 
 :root {
   --night: #0c1636;
@@ -42,8 +59,8 @@
   --lamp: #ffc27a;
   --snow: #f6faff;
   --ok: #1c7a55;
-  --display: "Rozha One", "Noto Serif Devanagari", Georgia, serif;
-  --ui: "Anek", "Noto Sans Devanagari", system-ui, sans-serif;
+  --display: "Rozha One", "Rozha One Fallback", "Noto Serif Devanagari", Georgia, serif;
+  --ui: "Anek", "Anek Fallback", "Noto Sans Devanagari", system-ui, sans-serif;
   --hand: "Kalam", "Noto Sans Devanagari", cursive;
   --st: env(safe-area-inset-top, 0px);
   --sb: env(safe-area-inset-bottom, 0px);
@@ -2320,4 +2337,126 @@ body:has(.letter.on) #ui .dock {
 .strip-ed .strip {
   margin: 0 -12px;
   padding: 0 12px 4px;
+}
+
+/* the page's own words, before the app is up */
+#about {
+  position: fixed;
+  inset: 0;
+  z-index: 61;
+  overflow: hidden;
+  padding: calc(84px + var(--st)) 20px 0;
+  max-width: 560px;
+  margin: 0 auto;
+  pointer-events: none;
+}
+#about[hidden],
+.turn[hidden],
+.gift-more[hidden] {
+  display: none;
+}
+#about h1 {
+  font: 400 clamp(30px, 8.4vw, 44px)/1.04 var(--display);
+  text-wrap: balance;
+  text-shadow: 0 2px 24px #0008;
+  overflow-wrap: anywhere;
+}
+#about p {
+  margin-top: 14px;
+  text-shadow: 0 1px 10px #000a;
+}
+.booting #about > :nth-child(n + 4) {
+  visibility: hidden;
+}
+#about h2,
+#about h3,
+#about ol {
+  margin: 18px 0 0;
+}
+.about h2 {
+  font-size: 20px;
+  margin-top: 20px;
+}
+.about h3 {
+  font-size: 16px;
+  margin-top: 14px;
+}
+.about ol {
+  margin: 8px 0 0;
+  padding-left: 22px;
+}
+.about li + li,
+.about p {
+  margin-top: 6px;
+}
+.about a {
+  display: inline-block;
+  padding: 8px 0;
+  text-decoration: underline;
+}
+
+/* turning the tree without dragging */
+.turn {
+  position: absolute;
+  left: 8px;
+  top: calc(166px + var(--st));
+  display: grid;
+  gap: 4px;
+}
+.turn .ico {
+  background: #0a123059;
+}
+.quiet #ui .turn,
+.placing #ui .turn {
+  display: none;
+}
+
+/* the bin */
+.gift-more {
+  padding: 0 0 12px 66px;
+}
+.binit {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1.5px solid var(--line);
+  border-radius: 3px;
+  color: #a51f1c;
+  font-weight: 600;
+}
+.binit svg {
+  width: 20px;
+  height: 20px;
+}
+.sheet .danger {
+  color: #a51f1c;
+  border-color: #a51f1c66;
+}
+.sheet .danger:disabled {
+  opacity: 0.45;
+}
+.binned {
+  padding: 12px 0;
+  border-top: 1px solid var(--line);
+}
+.binned small {
+  display: block;
+  color: var(--ink2);
+  font-size: 14px;
+}
+.binned .mini {
+  text-align: center;
+  justify-content: center;
+}
+.binned .row {
+  margin-top: 10px;
+}
+.toast button {
+  min-height: 44px;
+  min-width: 44px;
+}
+.body {
+  scroll-padding: 12px 0 72px;
 }

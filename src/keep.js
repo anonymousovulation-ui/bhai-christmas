@@ -420,11 +420,18 @@ async function keyCard(t, code) {
   ].forEach((l, i) => x.fillText(l, 90, 1070 + i * 60));
   shareFile(c, `bhai-key-${t.slug}.jpg`);
 }
-const pitch = () =>
+// The words the page itself arrives with, shown again in a sheet.
+function about() {
+  const box = h("div", { cls: "about" }, [...$("#about").children].filter((e) => e.tagName !== "H1").map((e) => e.cloneNode(true)));
+  sheet({ title: "How BHAI works", body: box });
+}
+export const pitch = () =>
   isSample()
     ? "Have a look at this Christmas tree that keeps your friends’ letters"
     : say("pitch", "") && A.owner
       ? say("pitch")
+      : A.owner && !A.tree.gifts.length
+        ? "Meri tree abhi khali hai 🎄 ek chitthi chhod do"
       : `Leave a letter under ${A.owner ? "my" : possessive(A.tree.display_name)} Christmas tree. It stays sealed until midnight on 25 December.`;
 export function share() {
   const u = isSample() ? location.origin : linkOf(A.tree.slug);
@@ -455,7 +462,7 @@ export function share() {
         ),
       btn(
         "alt wide",
-        "Make a story card",
+        "WhatsApp Status or Instagram Story",
         (e) => busy(e.currentTarget, () => import("./cards.js").then((m) => m.storyCard()).catch(fail)),
         "stamp"
       ),
@@ -828,7 +835,8 @@ export function menu() {
           await dismiss();
           A.go.tree("sample");
         }),
-        item(`Secrets, ${n} of ${N} found`, null, "star", secrets)
+        item(`Secrets, ${n} of ${N} found`, null, "star", secrets),
+        $("#about") && item("How BHAI works", "The steps, and a few questions answered", "eye", about)
       ),
       h(
         "div",
@@ -895,8 +903,7 @@ export function menu() {
         "p",
         { cls: "soft" },
         say("credit", "Made with love by Vineet Suthar") + ", for friends who say it once a year and mean it all year."
-      ),
-      h("p", { cls: "soft" }, "BHAI’s owner can read letters, to deal with threats or someone in danger. Visits are counted without names or addresses.")
+      )
     ]
   });
 }

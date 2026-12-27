@@ -4,6 +4,7 @@ import { A, api, open, linkOf, fmt, plural, possessive, isSample, play, buzz } f
 import { h, btn, icoBtn, sheet, shareFile, fail, pushLayer, dismiss } from "./ui.js";
 import { image, perf, byId } from "./stamps.js";
 import { words } from "./data.js";
+import { pitch } from "./keep.js";
 const NAVY = "#16214d",
   PAPER = "#edf4fa";
 const fonts = () =>
@@ -98,7 +99,7 @@ export async function storyCard() {
   x.fillStyle = "#4a5a86";
   x.fillText(url().replace(/^https?:\/\//, ""), 430, 1590 + L.length * 60 + 14, W - 500);
   api.track("story", A.tree.slug);
-  await shareFile(c, `bhai-story-${A.tree.slug}.jpg`, url());
+  await shareFile(c, `bhai-story-${A.tree.slug}.jpg`, pitch() + "\n" + url());
 }
 
 /* ---------- A year of letters, counted ---------- */

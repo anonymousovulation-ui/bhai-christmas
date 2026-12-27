@@ -6,30 +6,39 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-visual"
     />
-    <title>BHAI: a Christmas tree that remembers</title>
+    <title>BHAI — Free Online Christmas Tree for Secret Letters</title>
     <meta
       name="description"
-      content="Friends leave sealed letters under your tree. They open at midnight on Christmas, and every year's letters are kept."
+      content="Plant your free 3D Christmas tree, share the link on WhatsApp, and friends leave sealed letters that open at midnight on Christmas. Every year's letters are kept."
     />
     <meta name="theme-color" content="#0c1636" />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="BHAI" />
-    <meta property="og:title" content="BHAI: a Christmas tree that remembers" />
+    <meta property="og:title" content="BHAI — Free Online Christmas Tree for Secret Letters" />
     <meta
       property="og:description"
-      content="Friends leave sealed letters under your tree. They open at midnight on Christmas, and every year's letters are kept."
+      content="Plant your free 3D Christmas tree, share the link on WhatsApp, and friends leave sealed letters that open at midnight on Christmas. Every year's letters are kept."
     />
+    <meta property="og:url" content="https://bhai-christmas.vercel.app/" />
     <meta property="og:image" content="https://bhai-christmas.vercel.app/og.jpg" />
     <meta property="og:image:width" content="1200" />
     <meta property="og:image:height" content="630" />
+    <meta property="og:image:type" content="image/jpeg" />
+    <meta property="og:image:alt" content="A glowing 3D Christmas tree with sealed letters underneath" />
     <meta name="twitter:card" content="summary_large_image" />
-    <link rel="icon" type="image/png" href="/icon.png" />
-    <link rel="apple-touch-icon" href="/icon.png" />
+    <link rel="canonical" href="https://bhai-christmas.vercel.app/" />
+    %VERIFY%
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="icon" type="image/png" sizes="96x96" href="/favicon-96.png" />
+    <link rel="icon" type="image/png" sizes="192x192" href="/favicon-192.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
     <link rel="manifest" href="/manifest.webmanifest" />
     <link rel="preload" href="/f/rozha.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="preload" href="/f/anek.woff2" as="font" type="font/woff2" crossorigin />
     %PRELOAD%
     <link rel="stylesheet" href="%CSS%" />
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebSite", "name": "BHAI", "alternateName": ["BHAI Christmas Tree", "bhai-christmas.vercel.app"], "url": "https://bhai-christmas.vercel.app/"}</script>
+    <script type="application/ld+json">{"@context": "https://schema.org", "@type": "WebApplication", "name": "BHAI Christmas Tree", "url": "https://bhai-christmas.vercel.app/", "description": "Plant your free 3D Christmas tree, share the link on WhatsApp, and friends leave sealed letters that open at midnight on Christmas. Every year's letters are kept.", "applicationCategory": "EntertainmentApplication", "operatingSystem": "Any", "browserRequirements": "Requires JavaScript and WebGL 2", "image": "https://bhai-christmas.vercel.app/og.jpg", "offers": {"@type": "Offer", "price": "0", "priceCurrency": "INR"}}</script>
     <!--DATA-->
   </head>
   <body class="booting">
@@ -41,6 +50,28 @@
     <div id="toasts" role="status" aria-live="polite"></div>
     <!-- Drawn before any script arrives: a fogged window with the lights already on. -->
     <div id="pane" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><b></b></div>
+    <!-- Real words for the first moment, for search engines, and for the menu’s “How BHAI works”. -->
+    <main id="about">
+      <h1>BHAI — a free online Christmas tree your friends fill with secret letters</h1>
+      <p>Plant a 3D Christmas tree, dress it your way, and share its link. Friends leave gifts under it with sealed letters inside. They open at midnight on Christmas, and every year’s letters are kept.</p>
+      <p lang="hi">दोस्तों से क्रिसमस की सीक्रेट चिट्ठियाँ पाएं।</p>
+      <h2>How it works</h2>
+      <ol>
+        <li>Plant your tree and pick its mood, lights and decorations.</li>
+        <li>Share the link on WhatsApp or Instagram.</li>
+        <li>Friends write letters. They stay sealed until midnight IST on 25 December.</li>
+        <li>Come back next Christmas. Every year’s letters are still there.</li>
+      </ol>
+      <h2>Questions</h2>
+      <h3>Is it free?</h3>
+      <p>Yes. Planting a tree and leaving a letter both cost nothing.</p>
+      <h3>Do friends need an account?</h3>
+      <p>No. They open your link and write.</p>
+      <h3>Can I read letters early?</h3>
+      <p>No. They open at midnight IST on 25 December.</p>
+      <p><a href="/what-to-write">Not sure what to write? Here are some ideas.</a></p>
+    </main>
+    <noscript><style>html,body{height:auto;overflow:auto}#pane{position:fixed}#about{position:relative;overflow:visible;height:auto}.booting #about>*{visibility:visible!important}.nojs{position:relative;z-index:61}</style></noscript>
     <noscript
       ><p class="nojs">
         This tree needs JavaScript to grow. Turn it on in your browser settings and reload.

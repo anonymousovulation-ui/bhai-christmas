@@ -85,7 +85,19 @@ const mk = {
   moods: h("div", { cls: "moods", role: "group", "aria-label": "Mood" }),
   dock: h("main", { cls: "dock" })
 };
-ui.append(mk.top, mk.clock, mk.moods, mk.dock);
+// Dragging turns the tree. These do the same with a tap.
+mk.turn = h(
+  "div",
+  { cls: "turn", role: "group", "aria-label": "Turn the tree" },
+  icoBtn("Turn the tree left", "left", () => turn(-1)),
+  icoBtn("Turn the tree right", "right", () => turn(1))
+);
+const turn = (d) => {
+  if (!A.stage) return;
+  A.stage.tTh += d * 0.6;
+  A.stage.lastTouch = A.stage.time || 0;
+};
+ui.append(mk.top, mk.clock, mk.moods, mk.turn, mk.dock);
 let taps = 0,
   tapT;
 const brand = h(
@@ -383,7 +395,7 @@ async function home(noUrl) {
   A.view = "home";
   A.owner = false;
   A.key = "";
-  document.title = "BHAI: a Christmas tree that remembers";
+  document.title = "BHAI — Free Online Christmas Tree for Secret Letters";
   await through(() => {
     A.tree = homeTree();
     A.season = A.tree.current_season;
@@ -976,12 +988,18 @@ const fresh = freshen(() => {
     data = slug ? null : home(true);
   api.time().catch(() => {});
   let tier = store.get("bhai_tier", null);
+  // The words paint first. The 3D is the heavy part, so it's fetched once they're up.
+  await new Promise((r) => {
+    const go = () => ("requestIdleCallback" in window ? requestIdleCallback(r, { timeout: 200 }) : setTimeout(r, 0));
+    requestAnimationFrame(() => requestAnimationFrame(go));
+    setTimeout(r, 400);
+  });
   const load = import("./gl/stage.js")
     .then((m) => {
       const g = m.guessTier();
       if (g < 0) throw new Error("no webgl2");
       const q = new URLSearchParams(location.search).get("q");
-      A.stage = new m.Stage($("#gl"), { stamps: image, tier: q ? +q : tier !== null ? +tier : g, calm: A.calm, on });
+      A.stage = new m.Stage($("#gl"), { stamps: image, tier: q ? +q : tier !== null ? +tier : g, calm: A.calm, plain: !q && tier === null && m.modest(), on });
     })
     .catch((e) => {
       console.warn("3D unavailable:", e?.message);
@@ -995,6 +1013,7 @@ const fresh = freshen(() => {
     pane = $("#pane");
   if (S) {
     S.frost.fill();
+    await S.warm();
     S.start();
     await document.fonts.load('60px "Kalam"', "भाई").catch(() => {});
     await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
@@ -1008,6 +1027,12 @@ const fresh = freshen(() => {
     );
   }
   body.classList.remove("booting");
+  mk.turn.hidden = !S;
+  const intro = $("#about");
+  if (intro) {
+    intro.hidden = true; // the app's own words take over; these stay for the menu
+    if (slug) intro.remove();
+  }
   if (S) {
     // The drawn window and the real one are both fogged here, so one melts into the other.
     pane.classList.add("gone");

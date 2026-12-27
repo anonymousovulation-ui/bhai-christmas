@@ -7,7 +7,7 @@ for (const n of ["Aarav", "Diya"]) await D.rpc("submit_gift", { p_slug: "rahul",
 await D.db.query("update public.gifts set is_opened = true");
 await p.addInitScript(() => { localStorage.setItem("bhai_wiped", "1"); localStorage.setItem("bhai_tier", "0"); Object.defineProperty(navigator, "webdriver", { get: () => false }); });
 const ready = () => p.waitForFunction(() => window.__bhai && !document.querySelector("#pane"), null, { timeout: 90000 });
-await p.goto(B + "/"); await ready(); await p.waitForTimeout(4000); ok("home opens", (await p.locator("h1").textContent()) === "A tree that remembers"); ok("no counting is tried", !S.log.includes("track"), S.log);
+await p.goto(B + "/"); await ready(); await p.waitForTimeout(4000); ok("home opens", (await p.locator("#ui h1").textContent()) === "A tree that remembers"); ok("no counting is tried", !S.log.includes("track"), S.log);
 await p.evaluate((c) => localStorage.setItem("bhai_owner_sessions_v1", JSON.stringify({ rahul: c })), t.owner_code); await p.goto(B + "/t/rahul"); await ready(); await p.waitForTimeout(700);
 await p.locator(".tools button", { hasText: "Gifts" }).click(); await p.waitForTimeout(700); await p.locator(".gift .mini", { hasText: "Read" }).first().click(); await p.waitForSelector(".letter.on"); await p.waitForTimeout(700); ok("a letter opens, with no report link yet", (await p.locator(".letter").textContent()).includes("Hello from") && !(await p.getByText("Report this letter").count())); await p.goBack(); await p.waitForTimeout(700);
 await p.locator(".tools button", { hasText: "Gifts" }).click(); await p.waitForTimeout(700); await p.getByText("The year, counted").click(); await p.waitForSelector(".recap.on"); ok("the recap works", true);

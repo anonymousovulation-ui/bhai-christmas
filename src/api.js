@@ -132,6 +132,9 @@ export const api = {
   remove: (p_slug, p_owner_code, p_gift_id) => call(p_slug, "owner_delete_gift", { p_slug, p_owner_code, p_gift_id }),
   restore: (p_slug, p_owner_code, p_gift_id) =>
     call(p_slug, "owner_restore_gift", { p_slug, p_owner_code, p_gift_id }),
+  bin: (p_slug, p_owner_code) => call(p_slug, "owner_bin", { p_slug, p_owner_code }, { retry: 1 }),
+  forever: (p_slug, p_owner_code, p_gift_id, p_typed) =>
+    call(p_slug, "owner_delete_forever", { p_slug, p_owner_code, p_gift_id, p_typed }),
   rename: (p_slug, p_owner_code, p_new_slug) =>
     call(p_slug, "owner_rename_link", { p_slug, p_owner_code, p_new_slug }),
   password: (p_slug, p_owner_code, p_pass) => call(p_slug, "owner_set_passphrase", { p_slug, p_owner_code, p_pass }),

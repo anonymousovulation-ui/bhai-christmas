@@ -80,6 +80,14 @@ Until that file has been run, the site works as normal and `/admin` says it isn'
 - The settings reach visitors through `/api/site`. Added stamps and songs are kept in Supabase storage and served from `/u/`.
 - If you re-run `upgrade_2027.sql`, run `dashboard.sql` again after it.
 
+## Deleting and the Bin
+
+An owner's delete sets `gifts.deleted_at`. The letter waits in the Bin for 30 days (`supabase/bin.sql`), can be put back, and is only erased early by typing the sender's name or DELETE. `deleted_at = 'infinity'` means the site's team removed it. `node dev/test-bin.mjs` tests the rules, `node dev/plan.mjs` the screens, page headers and search markup.
+
+## Search engines
+
+Only `/` and `/what-to-write` are for search engines, and are in `public/sitemap.xml`. Trees are `noindex` by header. To verify the site, paste the codes from Google Search Console and Bing Webmaster Tools into `src/verify.json` and run `npm run bundle`.
+
 ## Moods and lights
 
 - Moods are in `src/data.js` (`THEMES`, and what each one puts on the tree in `LOOK`) and their sky, light and fog in `src/gl/moods.js`. The database only knows the first three. A newer mood is saved in the tree's `config.mood`, beside its `base` in the `theme` column, so nothing there needs changing to add one.

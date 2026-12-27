@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+Sitemap: https://bhai-christmas.vercel.app/sitemap.xml
