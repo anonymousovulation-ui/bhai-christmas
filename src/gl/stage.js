@@ -420,6 +420,14 @@ export class Stage {
     this.frost.k = 0.02;
     this.frost.goal = 1;
   }
+  // One firework somewhere in the sky behind the tree.
+  sparkle(n = [36, 60, 80, 110][this.tier], flash = 0) {
+    const H = ["#ffb84d", "#ff4f7b", "#7fd0ff", "#8dffb0", "#ffd9a0", "#c79bff"],
+      a = this.th,
+      w = (Math.random() - 0.5) * Math.min(9, 5.2 * this.cam.aspect + 3);
+    this.fx.firework(v3(-Math.sin(a) * 5 + Math.cos(a) * w, 4.7 + Math.random() * 2.6, -Math.cos(a) * 5 - Math.sin(a) * w), H[Math.floor(Math.random() * 6)], n);
+    this.flash = Math.max(this.flash, flash);
+  }
   async midnight() {
     // 25 December, 00:00
     this.on.sfx?.("midnight");
@@ -433,18 +441,12 @@ export class Stage {
       this.flash = 0.3 * Math.sin(t * Math.PI);
     });
     this.jingle(1.2);
-    const H = ["#ffb84d", "#ff4f7b", "#7fd0ff", "#8dffb0", "#ffd9a0", "#c79bff"],
-      n = this.tier ? 12 : 6;
+    const n = this.tier ? 12 : 6;
     for (let i = 0; i < n; i++)
       setTimeout(
         () => {
-          const a = this.th,
-            w = (Math.random() - 0.5) * Math.min(9, 5.2 * this.cam.aspect + 3),
-            x = -Math.sin(a) * 5 + Math.cos(a) * w,
-            z = -Math.cos(a) * 5 - Math.sin(a) * w;
-          this.fx.firework(v3(x, 4.7 + Math.random() * 2.6, z), H[i % 6], this.tier >= 2 ? 120 : 70);
+          this.sparkle(this.tier >= 2 ? 120 : 70, 0.05);
           this.on.sfx?.("boom");
-          this.flash = Math.max(this.flash, 0.05);
         },
         i * 420 + Math.random() * 200
       );

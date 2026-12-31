@@ -8,7 +8,7 @@ const root = path.resolve(new URL("..", import.meta.url).pathname),
 fs.mkdirSync(out + "/a", { recursive: true });
 for (const f of fs.readdirSync(out + "/a")) fs.rmSync(out + "/a/" + f);
 const r = await build({
-  entryPoints: [root + "/src/main.js", root + "/src/styles.css", root + "/src/admin/admin.js", root + "/src/admin/admin.css"],
+  entryPoints: [root + "/src/main.js", root + "/src/pages.js", root + "/src/styles.css", root + "/src/admin/admin.js", root + "/src/admin/admin.css"],
   outbase: root + "/src",
   bundle: true,
   splitting: true,
@@ -63,6 +63,11 @@ fs.writeFileSync(
   out + "/admin.html",
   fs.readFileSync(root + "/src/admin/admin.html", "utf8").replace("%CSS%", of("admin/admin.css")).replace("%JS%", of("admin/admin.js"))
 );
+for (const f of ["what-to-write", "terms", "terms/full"]) {
+  // These pages are written by hand; only the name of their script changes.
+  const p = `${out}/${f}.html`;
+  fs.writeFileSync(p, fs.readFileSync(p, "utf8").replace(/\/a\/pages-\w+\.js/, of("src/pages.js")));
+}
 const ver = crypto
   .createHash("sha1")
   .update(files.map((x) => x.f).join())

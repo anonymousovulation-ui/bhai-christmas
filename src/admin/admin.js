@@ -210,7 +210,7 @@ export const leaveRoom = async () => {
 const PLACES = [
   ["Visits and numbers", "today"], ["Trees", "trees"], ["Reported letters", "trees", "reported"], ["Stamps", "stamps"], ["Sounds and music", "sounds"],
   ["Notice", "more", "Notice"], ["Words on the site", "more", "Words"], ["Home tree", "more", "Home tree"], ["Rules and limits", "more", "Rules"], ["Go back to an earlier version", "more", "Go back to an earlier version"], ["How the site is doing", "more", "How the site is doing"],
-  ["People and access", "more", "People"], ["Backups", "more", "Backups"], ["What happened", "more", "What happened"], ["Change my password", "more", "Change my password"], ["Where I’m signed in", "more", "Where I’m signed in"]
+  ["People and access", "more", "People"], ["Backups", "more", "Backups"], ["New Year theme", "more", "New Year theme"], ["More by Vineet, other sites", "more", "More by Vineet"], ["What happened", "more", "What happened"], ["Change my password", "more", "Change my password"], ["Where I’m signed in", "more", "Where I’m signed in"]
 ];
 export function finder() {
   const i = input({ type: "search", placeholder: "A name, a link, a setting", "aria-label": "Find anything" }),

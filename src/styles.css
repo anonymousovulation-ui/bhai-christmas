@@ -2622,3 +2622,118 @@ body:has(.letter.on) #ui .dock {
   border-radius: 4px;
   background: var(--night);
 }
+
+/* More by Vineet */
+.morebtn {
+  position: absolute;
+  left: 20px;
+  bottom: calc(10px + var(--sb));
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+  padding: 0 14px 0 12px;
+  border-radius: 3px;
+  background: #0f6b4f;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 650;
+  transition: opacity 0.35s;
+}
+.morebtn svg {
+  width: 20px;
+  height: 20px;
+}
+.morebtn:active {
+  background: #0b5740;
+}
+.has-more .dock {
+  padding-bottom: calc(62px + var(--sb));
+}
+.quiet #ui .morebtn,
+.placing #ui .morebtn,
+.has-half #ui .morebtn,
+.fogged #ui .morebtn {
+  opacity: 0;
+  visibility: hidden;
+}
+.sites {
+  display: grid;
+  gap: 10px;
+}
+.site {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 12px 14px;
+  background: var(--paper-hi);
+  border: 1.5px solid var(--line);
+  border-radius: 4px;
+  text-decoration: none;
+}
+.site i {
+  flex: none;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  border-radius: 8px;
+  background: #0f6b4f;
+  color: #fff;
+  font: 400 24px/1 var(--display);
+}
+.site b,
+.site small {
+  display: block;
+}
+.site small {
+  color: var(--ink2);
+  font-size: 15px;
+  line-height: 1.35;
+}
+@media (hover: hover) {
+  .morebtn:hover {
+    background: #0b5740;
+  }
+  .site:hover {
+    border-color: var(--ink);
+  }
+}
+@media (min-width: 900px) {
+  .morebtn {
+    left: auto;
+    right: 48px;
+    bottom: 40px;
+  }
+  .has-more .dock {
+    padding-bottom: 0;
+  }
+}
+
+/* New Year, switched in the dashboard */
+.season {
+  margin-bottom: 8px;
+  font-size: 18px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: #ffd76a;
+  text-shadow: 0 1px 10px #000a;
+}
+html[data-season="newyear"] {
+  --lamp: #ffd76a;
+  --mail: repeating-linear-gradient(115deg, #ffd76a 0 14px, #0b1a3a 14px 28px);
+}
+[data-season="newyear"] .stamp-clock {
+  color: #ffd76a;
+}
+[data-season="newyear"] .dock .cta {
+  background: #ffd76a;
+  color: #0b1a3a;
+}
+[data-season="newyear"] .dock .cta::before {
+  border-color: #0b1a3a66;
+}
+[data-season="newyear"] .dock .cta:hover,
+[data-season="newyear"] .dock .cta:active {
+  background: #ffc93a;
+}

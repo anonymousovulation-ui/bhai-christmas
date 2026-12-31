@@ -1,6 +1,7 @@
 // Words, rules, the home tree, the notice, people, backups and what happened.
 import { h, btn, icon, item, toggle, toast, fail, busy, copy, sheet, dismiss, chips, lab } from "../ui.js";
 import { THEMES, ENVS, SHAPES, FOLIAGE, TOPPERS, GARLANDS, LIGHTS, PATTERNS, WEATHER } from "../data.js";
+import { newyearOf, inSeason, moreOf, address, MOST_SITES } from "../season.js";
 import { ask, door, part, save, site, loadSite } from "./door.js";
 import { num } from "./charts.js";
 import { can, field, when, ago, day, panel, waiting, sorry, sure, size, leaveRoom, open } from "./admin.js";
@@ -24,7 +25,7 @@ const saver = (key, build, did, then) => {
         await save(key, (o) => {
           for (const k of Object.keys(o)) delete o[k];
           Object.assign(o, v);
-        }, did);
+        }, typeof did === "function" ? did() : did);
         await dismiss();
         toast("Saved. It’s on the site within a minute.");
         then?.();
@@ -49,6 +50,8 @@ export default async function (page) {
           "div",
           { cls: "list" },
           ed && item("Notice", n.on ? `On: ${n.text}` : "Put a message on everyone’s screen", "bell", noticeSheet),
+          ed && item("New Year theme", nyNow(), "spark", newyearSheet),
+          ed && item("More by Vineet", moreNow(), "sites", moreSheet),
           ed && item("Words", "The big title, the lines under it, the share message", "pen", wordsSheet),
           ed && item("Home tree", "How the tree on the front page is dressed", "tree", lookSheet),
           ed && item("Rules", r.gifts === false || r.plant === false ? "Something is paused" : "Limits, and pausing letters or new trees", "rule", rulesSheet),
@@ -83,6 +86,93 @@ export default async function (page) {
   );
 }
 const again = () => open("more");
+const nyNow = () => {
+  const l = part("look"),
+    s = newyearOf(l);
+  return !s.on ? "Off" : !inSeason(l, Date.now()) ? "Finished. Pick a later last day to bring it back" : s.until ? `On until ${day(s.until)}` : "On";
+};
+const moreNow = () => {
+  const m = moreOf(part("text"));
+  return !m.on ? "Off" : m.sites.length ? `Links to ${m.sites.map((s) => s.name).join(", ")}` : "No sites added";
+};
+function newyearSheet() {
+  const s = newyearOf(part("look")),
+    u = h("input", { cls: "in", type: "date" }),
+    g = line(s.text, 60, "Happy New Year 2027");
+  u.value = s.until;
+  let on = s.on;
+  sheet({
+    title: "New Year theme",
+    size: "full",
+    body: [
+      toggle("New Year theme on the whole site", "Fireworks, a countdown to midnight in India, and gold on every page.", on, (x) => (on = x)),
+      field("Last day", u, "Leave it empty for no end"),
+      field("Greeting after midnight", g),
+      h("p", { cls: "soft" }, "While it’s on, the front page has a silver New Year tree, unless someone picked a mood for themselves. Your own home tree comes back afterwards. People’s trees keep the look their owners gave them."),
+      saver(
+        "look",
+        () => {
+          const newyear = { on, until: u.value, text: g.value.trim() },
+            v = { ...part("look"), newyear };
+          if (on && !inSeason(v, Date.now())) return void toast("That last day has already passed. Pick a later one.", { bad: true });
+          return v;
+        },
+        () => (on ? "Turned the New Year theme on" : "Turned the New Year theme off"),
+        again
+      )
+    ]
+  });
+}
+function moreSheet() {
+  const m = moreOf(part("text")),
+    t = line(part("text").more?.title, 40, "More by Vineet"),
+    box = h("div", { cls: "rows" }),
+    add = btn("alt wide", "Add a site", () => (row({}), box.lastChild.querySelector("input").focus()), "plus"),
+    rows = new Set(),
+    row = (s) => {
+      const r = { n: line(s.name, 40, "My Travel Timeline"), l: line(s.line, 140, "What people can do there"), u: line(s.url, 200, "https://", { type: "url", inputmode: "url", autocapitalize: "none" }) },
+        e = h(
+          "div",
+          { cls: "siterow" },
+          field("Name", r.n),
+          field("One line about it", r.l),
+          field("Address", r.u),
+          btn("mini", "Take this one out", () => (rows.delete(r), e.remove(), full()))
+        );
+      rows.add(r);
+      box.append(e);
+      full();
+    },
+    full = () => (add.hidden = rows.size >= MOST_SITES);
+  let on = m.on;
+  m.sites.forEach(row);
+  sheet({
+    title: "More by Vineet",
+    size: "full",
+    body: [
+      toggle("Show the button", "It opens a list of your other sites.", on, (x) => (on = x)),
+      field("Words on the button", t),
+      box,
+      add,
+      saver(
+        "text",
+        () => {
+          const sites = [];
+          for (const r of rows) {
+            const s = { name: r.n.value.trim(), line: r.l.value.trim(), url: r.u.value.trim() };
+            if (!s.name && !s.url) continue;
+            if (!s.name) return void toast("Every site needs a name.", { bad: true });
+            if (!(s.url = address(s.url))) return void toast(`The address for ${s.name} has to start with https://`, { bad: true });
+            sites.push(s);
+          }
+          return { ...part("text"), more: { on, title: t.value.trim(), sites } };
+        },
+        "Changed the links to other sites",
+        again
+      )
+    ]
+  });
+}
 function wordsSheet() {
   const v = part("text"),
     t = line(v.title, 60, "A tree that remembers"),
@@ -98,7 +188,7 @@ function wordsSheet() {
       field("The lines under it", s),
       field("Credit", c),
       field("Message when someone shares their tree", p, "The link is added by itself"),
-      saver("text", () => ({ title: t.value.trim(), say: s.value.trim(), credit: c.value.trim(), pitch: p.value.trim() }), "Changed the words on the site")
+      saver("text", () => ({ ...part("text"), title: t.value.trim(), say: s.value.trim(), credit: c.value.trim(), pitch: p.value.trim() }), "Changed the words on the site")
     ]
   });
 }
@@ -161,7 +251,7 @@ function lookSheet() {
       ...row("Lights", "lightColor", LIGHTS),
       ...row("How they blink", "lightPattern", PATTERNS),
       ...row("Weather", "snowMode", WEATHER),
-      saver("look", () => ({ theme: "classic", ...v }), "Dressed the home tree")
+      saver("look", () => ({ theme: "classic", ...v, newyear: part("look").newyear }), "Dressed the home tree")
     ]
   });
 }
@@ -249,8 +339,8 @@ const gist = (k, v) =>
         : k === "notice"
           ? `${v.on ? "On" : "Off"}: ${v.text || "empty"}`
           : k === "look"
-            ? [v.theme, v.env, v.topper].filter(Boolean).join(", ") || "As the mood says"
-            : v.title || v.say || "The first words";
+            ? `${[v.theme, v.env, v.topper].filter(Boolean).join(", ") || "As the mood says"}. New Year theme ${newyearOf(v).on ? "on" : "off"}`
+            : `${v.title || v.say || "The first words"}. Links to ${moreOf(v).on ? moreOf(v).sites.map((s) => s.name).join(", ") || "no sites" : "other sites hidden"}`;
 async function healthSheet() {
   const S = sheet({ title: "How the site is doing", body: waiting() });
   try {

@@ -101,3 +101,9 @@ features, and `NO_DASH=1 node dev/before.mjs` the site on a database without the
 - Six-second film of the tree (`src/extra.js`), writing ideas, letters read aloud by the phone's own voices only, favourites, searching the letters (six or more), saved looks. Favourites and looks stay in the browser.
 - Dashboard: Find anything (`/`), comparison with the days before, two spreadsheet downloads, last numbers shown at once.
 - `node dev/more.mjs` tests all of these; `node dev/sweep.mjs s|m|l|d` checks every screen for clipped or covered words.
+
+## New Year theme and More by Vineet
+- Both are switched in the dashboard, under More. The theme is saved inside the `look` part (`look.newyear`) and the other sites inside `text` (`text.more`), so the database needs no change. Their rules and starting values are in `src/season.js`.
+- The theme is on until 15 January 2027 unless the dashboard says otherwise. It counts down to midnight IST, sets off fireworks, turns the site gold, and dresses the front page's tree. People's own trees keep their look. Calm mode has no fireworks.
+- `src/pages.js` puts both on `/what-to-write` and the terms. `npm run bundle` keeps its file name right in those pages.
+- `node dev/newyear.mjs` tests all of it.

@@ -31,6 +31,7 @@ import { giftFlow, tapGift, giftList, readAll } from "./gift.js";
 import * as studio from "./studio.js";
 import * as keep from "./keep.js";
 import { SITE, say, notice, freshen } from "./site.js";
+import { inSeason, greeting, newyearOf, moreOf } from "./season.js";
 import "./typing.js";
 
 if (!AbortSignal.timeout)
@@ -41,14 +42,17 @@ if (!AbortSignal.timeout)
   };
 const ui = $("#ui"),
   body = document.body;
+const festive = () => inSeason(SITE.look, now());
 const moodNow = () => {
-  const m = store.get("bhai_mood", "") || SITE.look.theme;
+  const m = store.get("bhai_mood", "") || (festive() ? "midnight" : SITE.look.theme);
   return THEMES.some((t) => t.id === m) ? m : "classic";
 };
 let homeTheme = moodNow();
 const homeLook = () => {
   // The dashboard can dress the home tree, but only while it wears the mood it was dressed for.
-  const { theme, ...o } = SITE.look;
+  const { theme, newyear, ...o } = SITE.look;
+  // New Year: a silver tree with a mirror ball and warm lights, unless this person picked a mood of their own.
+  if (festive() && !store.get("bhai_mood", "")) return { topper: "disco", garland: "gold-beads", lightColor: "tungsten" };
   return theme === homeTheme || (!theme && homeTheme === "classic") ? o : {};
 };
 const homeTree = () => ({
@@ -97,7 +101,52 @@ const turn = (d) => {
   A.stage.tTh += d * 0.6;
   A.stage.lastTouch = A.stage.time || 0;
 };
-ui.append(mk.top, mk.clock, mk.moods, mk.turn, mk.dock);
+// Vineet's other sites, under the words on a phone and in the corner of a wide screen.
+mk.more = btn("morebtn", "", () => moreSheet(), "sites", { hidden: true });
+mk.count = h("p", { cls: "season", role: "timer", "aria-live": "off" });
+ui.append(mk.top, mk.clock, mk.moods, mk.turn, mk.dock, mk.more);
+function moreSheet() {
+  const m = moreOf(SITE.text);
+  sheet({
+    title: m.title,
+    body: h(
+      "div",
+      { cls: "sites" },
+      m.sites.map((s) =>
+        h(
+          "a",
+          { cls: "site", href: s.url, target: "_blank", rel: "noopener" },
+          h("i", { "aria-hidden": "true" }, [...s.name.replace(/^my /i, "")][0].toUpperCase()),
+          h("span", {}, h("b", {}, s.name), s.line && h("small", {}, s.line))
+        )
+      )
+    )
+  });
+}
+function drawMore() {
+  const m = moreOf(SITE.text);
+  mk.more.hidden = !m.on || !m.sites.length;
+  mk.more.lastChild.textContent = m.title;
+  body.classList.toggle("has-more", !mk.more.hidden);
+}
+// The New Year theme: gold on the glass, a countdown, and fireworks in the sky.
+function drawSeason() {
+  const on = festive(),
+    root = document.documentElement;
+  if ((root.dataset.season === "newyear") !== on) on ? (root.dataset.season = "newyear") : delete root.dataset.season;
+  mk.count.hidden = !on;
+  const s = on ? greeting(SITE.look, now()) : "";
+  if (mk.count.textContent !== s) mk.count.textContent = s;
+}
+let nextBurst = 0;
+function skyburst() {
+  const S = A.stage,
+    t = Date.now();
+  if (!festive() || A.calm || document.hidden || !S?.running || S.mode !== "tree" || S.env.indoor || hasLayer() || body.classList.contains("placing")) return;
+  if (t < nextBurst) return;
+  nextBurst = t + (S.tier ? 1800 : 3500) + Math.random() * 2500;
+  S.sparkle();
+}
 let taps = 0,
   tapT;
 const brand = h(
@@ -208,6 +257,8 @@ document.addEventListener("panel", () => {
 });
 A.dock = () => {
   drawClock();
+  drawSeason();
+  drawMore();
   $(".banner")?.remove();
   $(".notice")?.remove();
   const t = A.tree;
@@ -246,6 +297,7 @@ A.dock = () => {
   if (A.view === "home") {
     const mine = store.myTree();
     mk.dock.replaceChildren(
+      mk.count,
       h("h1", {}, say("title", "A tree that remembers")),
       h(
         "p",
@@ -315,6 +367,7 @@ A.dock = () => {
             )
           ];
   mk.dock.replaceChildren(
+    was ? "" : mk.count,
     h("h1", { cls: "name" }, isSample() ? "A sample tree" : `${possessive(t.display_name)} tree`),
     t.greeting && h("p", { cls: "say two" }, t.greeting),
     h("div", { cls: "meta" }, meta, rings > 1 && h("span", {}, plural(rings, "ring"))),
@@ -894,6 +947,8 @@ let waitingFor = nextReveal(now()),
   lastSec = 0;
 setInterval(() => {
   drawClock();
+  drawSeason();
+  skyburst();
   const L = left(revealOf(waitingFor) - now());
   if (now() >= revealOf(waitingFor)) {
     $(".final")?.remove();
@@ -912,7 +967,7 @@ setInterval(() => {
   if (!ny || document.hidden || !A.stage?.running || sheetOpen() || body.classList.contains("placing")) return;
   if (now() < nextSky) return;
   nextSky = Infinity;
-  toast(`Happy New Year ${ist.getUTCFullYear()}`, { ms: 7000 });
+  toast((festive() && newyearOf(SITE.look).text) || `Happy New Year ${ist.getUTCFullYear()}`, { ms: 7000 });
   audio.dip(12);
   if (!A.calm) A.stage.midnight();
 }, 1000);

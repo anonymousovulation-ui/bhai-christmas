@@ -717,3 +717,10 @@ html:has(.room.out) {
 .room .link {
   text-shadow: none;
 }
+
+.siterow {
+  display: grid;
+  gap: 12px;
+  padding: 16px 0;
+  border-bottom: 1px solid var(--line);
+}
