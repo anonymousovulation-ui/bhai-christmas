@@ -35,6 +35,11 @@
   ],
   "redirects": [
     {
+      "source": "/dashboard",
+      "destination": "/admin",
+      "permanent": false
+    },
+    {
       "source": "/",
       "has": [
         {
