@@ -1,3 +1,4 @@
+import "./move.js"; // first, so everything saved is here before anything reads it
 // Things this phone remembers. The 2026 names are kept so nobody gets logged out.
 const get = (k, d) => {
   try {

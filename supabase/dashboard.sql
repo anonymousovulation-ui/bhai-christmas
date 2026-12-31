@@ -1,5 +1,5 @@
 -- ============================================================================
--- BHAI: the sorting room. Everything behind bhai-christmas.vercel.app/admin.
+-- BHAI: the sorting room. Everything behind bhaitree.vercel.app/admin.
 --
 -- Run it after upgrade_2027.sql, and again if you ever re-run that file.
 -- Safe to run twice. It only adds things: no tree or letter is changed.

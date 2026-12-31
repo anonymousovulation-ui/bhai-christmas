@@ -107,3 +107,6 @@ features, and `NO_DASH=1 node dev/before.mjs` the site on a database without the
 - The theme is on until 15 January 2027 unless the dashboard says otherwise. It counts down to midnight IST, sets off fireworks, turns the site gold, and dresses the front page's tree. People's own trees keep their look. Calm mode has no fireworks.
 - `src/pages.js` puts both on `/what-to-write` and the terms. `npm run bundle` keeps its file name right in those pages.
 - `node dev/newyear.mjs` tests all of it.
+
+## Address
+The site is at `bhaitree.vercel.app`. `bhai-christmas.vercel.app` must stay connected in Vercel **without a redirect**: `src/move.js` runs there, carries people's saved tree keys to the new address and then forwards them. A redirect in Vercel would skip that and owners would have to type their keys in again. `node dev/moved.mjs` tests it.

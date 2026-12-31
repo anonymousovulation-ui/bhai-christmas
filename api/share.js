@@ -70,7 +70,7 @@ export default async function handler(req, res) {
     .replace(/<script type="application\/ld\+json">[\s\S]*?<\/script>\s*/g, "")
     .replace(/<main id="about">[\s\S]*?<\/main>/, () => (t?.display_name ? `<main id="about"><h1>${esc(t.display_name + (/s$/i.test(t.display_name) ? "’" : "’s"))} tree</h1></main>` : ""))
     .replace(/(property="og:url"\s+content=")[^"]*/, (_, a) => a + origin + "/t/" + slug);
-  html = html.split("https://bhai-christmas.vercel.app/").join(origin + "/");
+  html = html.split("https://bhaitree.vercel.app/").join(origin + "/");
   res.setHeader("Content-Type", "text/html; charset=utf-8");
   res.setHeader("X-Robots-Tag", "noindex, nofollow, noarchive"); // people's trees stay out of search engines
   res.setHeader("Cache-Control", t ? "public, max-age=0, s-maxage=30, stale-while-revalidate=120" : "no-store");
